@@ -6,7 +6,8 @@
 #include "Vector2d.h"
 
 struct Line {
-  float slope, intercept, left, right;
+  float slope, left, right;
+  Vector2d point;
 };
 
 class RectangleCollider {
@@ -16,14 +17,15 @@ private:
   float rotation{};
   PhysicsObject *physicsObject;
   float bounciness, friction;
-  static std::vector<RectangleCollider *> colliders;
-  Vector2d checkCollision(RectangleCollider *other);
+  std::pair<bool, Vector2d> checkCollision(RectangleCollider *other);
 
-  std::array<Vector2d, 4> getPoints();
+  std::array<Vector2d, 4> getPoints() const;
 
   static Vector2d findIntercept(const Line &a, const Line &b);
 
 public:
+  static std::vector<RectangleCollider *> colliders;
+
   /**
    * Constructor
    * @param size Vector2d containing the width and height of the collider
@@ -40,7 +42,10 @@ public:
    */
   void tick();
 
-  std::array<Line, 4> getLines();
+  std::array<Line, 4> getLines() const;
 
+  Vector2d getPos() const;
+
+  Vector2d getSize() const;
 };
 

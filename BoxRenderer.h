@@ -17,18 +17,19 @@ enum class RendererType {
 };
 class BoxRenderer {
 public:
-    BoxRenderer();
-    BoxRenderer(RectangleCollider collider);
-    BoxRenderer(RectangleCollider collider, unsigned int color);
-    BoxRenderer(RectangleCollider collider, FEHImage sprite);
-    BoxRenderer(RectangleCollider collider, std::vector<FEHImage> sprites);
+    BoxRenderer(const RectangleCollider &collider);
+    BoxRenderer(const RectangleCollider &collider, unsigned int color);
+    BoxRenderer(const RectangleCollider &collider, FEHImage sprite);
+    BoxRenderer(const RectangleCollider &collider, const std::vector<FEHImage> &sprites);
 
     void tick();
 private:
     RectangleCollider collider;
     FEHImage sprite;
     std::vector<FEHImage> sprites;
-    unsigned int color;
+    unsigned int color{};
+    RendererType renderType;
+    int animationCount = 0;
 };
 
 
