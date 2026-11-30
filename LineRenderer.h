@@ -10,7 +10,7 @@
 class LineRenderer {
 public:
     LineRenderer(bool arrow, const LineSegment &line, unsigned int color);
-    void render();
+    void render() const;
 
 private:
     bool arrow;

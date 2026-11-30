@@ -1,13 +1,11 @@
 #include "RectangleCollider.h"
 
-#include <complex>
+#include <algorithm>
+#include <cmath>
 #include <limits>
-#include <math.h>
-
-#include <utility>
 
 #include "Vector2d.h"
-constexpr double PI = 3.14159265358979323846;
+
 
 std::vector<RectangleCollider *> RectangleCollider::colliders;
 
@@ -19,152 +17,152 @@ RectangleCollider::RectangleCollider(Vector2d size, Vector2d pos, PhysicsObject 
     colliders.push_back(this);
 }
 
+void RectangleCollider::syncFromPhysics() {
+    if (physicsObject != nullptr) {
+        pos = physicsObject->getPos();
+        rotation = physicsObject->getRotation();
+    }
+}
+
 void RectangleCollider::tick() {
+    // no need to parse collisions if the physics object isn't dynamic
+    if (physicsObject == nullptr || !physicsObject->isDynamic()) {
+        return;
+    }
+
+    syncFromPhysics();
     for (RectangleCollider* collider : colliders) {
         if (collider != this) {
-            std::pair<bool, Vector2d> collideResult = checkCollision(collider);
-            if (collideResult.first) {
-                physicsObject->applyForceFromLocation()
+            collider->syncFromPhysics();
+            const CollisionResult hit = checkCollision(collider);
+            if (hit.colliding) {
+                resolveCollision(hit);
             }
-
-
         }
     }
 }
 
-std::pair<bool, Vector2d> RectangleCollider::checkCollision(RectangleCollider *other) {
-    if (pos.subtract(other->pos).getMagnitude() < size.getMagnitude() + other->size.getMagnitude()) {
-        std::vector<Vector2d> points;
-        if ((abs(rotation/(2*PI)) < 0.1 || abs(rotation/(2*PI) - PI) < 0.1) && (abs(other->rotation/(2*PI)) < 0.1 || abs(other->rotation/(2*PI) - PI) < 0.1)) {
-            std::array<Vector2d, 4> pointsthis = getPoints();
-            std::array<Vector2d, 4> pointsOther = other->getPoints();
-            for (Vector2d &point : pointsthis) {
-                const Vector2d otherTopRightCorner = other->getPos().add(other->getSize());
-                const Vector2d otherBottomLeftCorner = other->getPos().add(other->getSize().inverse());
-                if ((point.x < otherTopRightCorner.x && point.x > otherBottomLeftCorner.x) && (point.y > otherBottomLeftCorner.y && point.y < otherTopRightCorner.y)) {
-                    points.push_back(point);
-                }
-            }
-            for (Vector2d &point : pointsOther) {
-                const Vector2d otherTopRightCorner = getPos().add(getSize());
-                const Vector2d otherBottomLeftCorner = getPos().add(getSize().inverse());
-                if ((point.x < otherTopRightCorner.x && point.x > otherBottomLeftCorner.x) && (point.y > otherBottomLeftCorner.y && point.y < otherTopRightCorner.y)) {
-                    points.push_back(point);
-                }
-            }
-        }
-        else if (abs(rotation/(2*PI)) < 0.1 || abs(rotation/(2*PI) - PI) < 0.1) {
-            const std::array<Line, 4> linesOther = other->getLines();
-            for (int i = 0; i < 4; i++) {
-                std::array<Vector2d, 4> intersections;
-                const Vector2d otherTopRightCorner = getPos().add(getSize());
-                const Vector2d otherBottomLeftCorner = getPos().add(getSize().inverse());
-                intersections[0] = {
-                    otherTopRightCorner.x,
-                    linesOther[i].slope * (otherTopRightCorner.x - linesOther[i].point.x) + linesOther[i].point.y
-                };
-                intersections[1] = {
-                    linesOther[i].point.x + (otherTopRightCorner.y - linesOther[i].point.y) / linesOther[i].slope,
-                    otherTopRightCorner.y
-                };
-                intersections[2] = {
-                    otherBottomLeftCorner.x,
-                    linesOther[i].slope * (otherBottomLeftCorner.x - linesOther[i].point.x) + linesOther[i].point.y
-                };
-                intersections[3] = {
-                    linesOther[i].point.x + (otherBottomLeftCorner.y - linesOther[i].point.y) / linesOther[i].slope,
-                    otherBottomLeftCorner.y
-                };
+void RectangleCollider::resolveCollision(const CollisionResult &hit) {
+    // push straight out of the other collider so we're no longer overlapping
+    physicsObject->translate(hit.normal.scale(hit.depth));
+    syncFromPhysics();
 
-                for (Vector2d &point : intersections) {
-                    if (point.x < linesOther[i].right && point.x > linesOther[i].left && point.x < otherTopRightCorner.x && point.x > otherBottomLeftCorner.x) {
-                        points.push_back(point);
-                    }
-                }
-
-            }
-        }
-        else if (abs(other->rotation/(2*PI)) < 0.1 || abs(other->rotation/(2*PI) - PI) < 0.1) {
-            const std::array<Line, 4> linesOther = getLines();
-            for (int i = 0; i < 4; i++) {
-                std::array<Vector2d, 4> intersections;
-                const Vector2d otherTopRightCorner = other->getPos().add(getSize());
-                const Vector2d otherBottomLeftCorner = other->getPos().add(getSize().inverse());
-                intersections[0] = {
-                    otherTopRightCorner.x,
-                    linesOther[i].slope * (otherTopRightCorner.x - linesOther[i].point.x) + linesOther[i].point.y
-                };
-                intersections[1] = {
-                    linesOther[i].point.x + (otherTopRightCorner.y - linesOther[i].point.y) / linesOther[i].slope,
-                    otherTopRightCorner.y
-                };
-                intersections[2] = {
-                    otherBottomLeftCorner.x,
-                    linesOther[i].slope * (otherBottomLeftCorner.x - linesOther[i].point.x) + linesOther[i].point.y
-                };
-                intersections[3] = {
-                    linesOther[i].point.x + (otherBottomLeftCorner.y - linesOther[i].point.y) / linesOther[i].slope,
-                    otherBottomLeftCorner.y
-                };
-
-                for (Vector2d &point : intersections) {
-                    if (point.x < linesOther[i].right && point.x > linesOther[i].left && point.x < otherTopRightCorner.x && point.x > otherBottomLeftCorner.x) {
-                        points.push_back(point);
-                    }
-                }
-            }
-        }
-        else{
-            const std::array<Line, 4> lines = getLines();
-            const std::array<Line, 4> linesOther = other->getLines();
-
-            for (int i = 0; i < 4; i++) {
-                for (int j = 0; j < 4; j++) {
-                    Vector2d point = findIntercept(lines[j], linesOther[i]);
-                    if (point.x < lines[j].right && point.x > lines[j].left && point.x < linesOther[j].right && point.x > linesOther[j].left) {
-                        points.push_back(point);
-                    }
-                }
-            }
-
-        }
-        return {true, Vector2d::getAverage(points)};
+    // split velocity into the part going into the surface and the part sliding along it
+    const Vector2d velocity = physicsObject->getVelocity();
+    const float normalSpeed = velocity.dot(hit.normal);
+    if (normalSpeed >= 0) {
+        return; // already moving away from the surface
     }
-    return {false, {}};
+    const Vector2d normalVelocity = hit.normal.scale(normalSpeed);
+    const Vector2d tangentVelocity = velocity.subtract(normalVelocity);
+
+
+    const float restThreshold = GRAVITY_CONSTANT * 2;
+    const float bounce = -normalSpeed < restThreshold ? 0 : bounciness;
+
+    physicsObject->setVelocity(tangentVelocity.scale(1 - friction).subtract(normalVelocity.scale(bounce)));
 }
 
-Vector2d RectangleCollider::findIntercept(const Line &a, const Line &b) {
-    float x = (a.slope*a.point.x - b.slope*b.point.x + b.point.y - a.point.y)/(a.slope - b.slope);
-    return {x, a.slope * (x - a.point.x) + a.point.y};
+CollisionResult RectangleCollider::checkCollision(const RectangleCollider *other) const {
+    CollisionResult result;
+
+    // too far away to collide
+    if (pos.subtract(other->pos).getMagnitude() > size.getMagnitude() + other->size.getMagnitude()) {
+        return result;
+    }
+
+    //otherwise use SAT to determine collision parameters
+    const std::array<Vector2d, 4> cornersThis = getPoints();
+    const std::array<Vector2d, 4> cornersOther = other->getPoints();
+
+
+    const std::array<Vector2d, 4> axes = {{
+        Vector2d(1, 0).rotate(rotation),
+        Vector2d(0, 1).rotate(rotation),
+        Vector2d(1, 0).rotate(other->rotation),
+        Vector2d(0, 1).rotate(other->rotation)
+    }};
+
+    float minDepth = std::numeric_limits<float>::max();
+    Vector2d bestNormal;
+
+    for (const Vector2d &axis : axes) {
+        float minThis, maxThis, minOther, maxOther;
+        project(cornersThis, axis, minThis, maxThis);
+        project(cornersOther, axis, minOther, maxOther);
+
+
+        const float pushPositive = maxOther - minThis;
+        const float pushNegative = maxThis - minOther;
+
+
+        if (pushPositive <= 0 || pushNegative <= 0) {
+            return result;
+        }
+
+        if (pushPositive < minDepth) {
+            minDepth = pushPositive;
+            bestNormal = axis;
+        }
+        if (pushNegative < minDepth) {
+            minDepth = pushNegative;
+            bestNormal = axis.inverse();
+        }
+    }
+
+    result.colliding = true;
+    result.normal = bestNormal;
+    result.depth = minDepth;
+
+    // contact point is average of every corner that's inside the other rectangle
+    std::vector<Vector2d> contacts;
+    for (const Vector2d &corner : cornersThis) {
+        if (other->containsPoint(corner)) {
+            contacts.push_back(corner);
+        }
+    }
+    for (const Vector2d &corner : cornersOther) {
+        if (containsPoint(corner)) {
+            contacts.push_back(corner);
+        }
+    }
+    if (contacts.empty()) {
+        contacts.push_back(Vector2d::getAverage({pos, other->pos}));
+    }
+    result.contact = Vector2d::getAverage(contacts);
+
+    return result;
 }
 
-std::array<Line, 4> RectangleCollider::getLines() const {
-    const std::array<Vector2d, 4> points = getPoints();
-    std::array<Line, 4> lines{};
-    for (int i = 0, j = 3; i < 4; j = i++) {
-        if (fabs(points[j].x - points[i].x) == 0) {
-            lines[i].slope = NULL;
-        }else {
-            lines[i].slope = fabs(points[j].y - points[i].y)/fabs(points[j].x - points[i].x);
-            lines[i].point = points[j];
-        }
-        lines[i].left = std::min(points[j].x, points[i].x);
-        lines[i].right = std::max(points[j].x, points[i].x);
+/**
+ * projects corners onto an axis and set min and max
+ * @param corners corners of the object to project
+ * @param axis axis to project to
+ * @param min min gap
+ * @param max max gap
+ */
+void RectangleCollider::project(const std::array<Vector2d, 4> &corners, const Vector2d axis, float &min, float &max) {
+    min = max = corners[0].dot(axis);
+    for (int i = 1; i < 4; i++) {
+        const float d = corners[i].dot(axis);
+        min = std::min(min, d);
+        max = std::max(max, d);
     }
-    return lines;
+}
+
+bool RectangleCollider::containsPoint(const Vector2d point) const {
+    // projection of point to rotated axis based on collider rotation
+    const Vector2d local = point.subtract(pos).rotate(-rotation);
+    return std::fabs(local.x) <= size.x && std::fabs(local.y) <= size.y;
 }
 
 std::array<Vector2d, 4> RectangleCollider::getPoints() const {
-    std::array<Vector2d, 4> points;
-    Vector2d rotated = size.rotate(rotation);
-    points[0] = pos.add(rotated);
-    rotated = rotated.inverse();
-    points[1] = pos.add(rotated);
-    rotated = Vector2d(-rotated.x, rotated.y);
-    points[2] = pos.add(rotated);
-    rotated = rotated.inverse();
-    points[3] = pos.add(rotated);
-    return points;
+    return {{
+        pos.add(Vector2d( size.x,  size.y).rotate(rotation)),
+        pos.add(Vector2d(-size.x,  size.y).rotate(rotation)),
+        pos.add(Vector2d(-size.x, -size.y).rotate(rotation)),
+        pos.add(Vector2d( size.x, -size.y).rotate(rotation))
+    }};
 }
 
 Vector2d RectangleCollider::getPos() const {
@@ -174,4 +172,3 @@ Vector2d RectangleCollider::getPos() const {
 Vector2d RectangleCollider::getSize() const {
     return size;
 }
-

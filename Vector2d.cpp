@@ -26,6 +26,10 @@ Vector2d Vector2d::inverse() const {
   return {-x, -y};
 }
 
+Vector2d Vector2d::scale(const float factor) const {
+  return {x * factor, y * factor};
+}
+
 float Vector2d::getMagnitude() const {
   return std::sqrt(x*x + y*y);
 }

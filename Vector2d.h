@@ -11,17 +11,17 @@ public:
   Vector2d(float x, float y);
 
   /**
-   * default constructor, initializes x and y to 0
+   * default constructor
    */
   Vector2d();
 
   /**
-   * x value of this, where positive is the right side of the screen
+   * x value, right side positive
    */
   float x;
 
   /**
-   * y value of this, where positive is the top side of the screen
+   * y value, down positive
    */
   float y;
 
@@ -58,6 +58,13 @@ public:
    * @return the inverted vector
    */
   Vector2d inverse() const;
+
+  /**
+   * @brief multiplies this by a scalar
+   * @param factor the scalar to multiply by
+   * @return the resulting vector
+   */
+  Vector2d scale(float factor) const;
 
   /**
    * gets the magnitude of this
