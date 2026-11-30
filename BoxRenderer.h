@@ -24,7 +24,12 @@ public:
 
     void tick();
 private:
-    RectangleCollider collider;
+    /**
+     * fills a rectangle, trimmed to the part that's on screen
+     */
+    static void fillClipped(int left, int top, int width, int height);
+
+    const RectangleCollider *collider; // pointer so the renderer follows the real (ticked) collider
     FEHImage sprite;
     std::vector<FEHImage> sprites;
     unsigned int color{};
