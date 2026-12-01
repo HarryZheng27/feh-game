@@ -5,7 +5,7 @@
 #include "BoxRenderer.h"
 
 static std::vector<BoxRenderer> renderers;
-static std::vector<PhysicsObject> physicsObjects;
+
 
 static void tick_foreground();
 static void tick_particles();
@@ -14,13 +14,29 @@ static void tick_background();
 static void tick_physics();
 
 int main() {
-  physicsObjects.emplace_back(1, false);
-  RectangleCollider(Vector2d(50,50), Vector2d(10,10), &physicsObjects[0], 1, 1, 3.14/3);
-  renderers.emplace_back(*RectangleCollider::colliders[0]);
+  // the physics object owns position/rotation, the collider copies them every tick
+  PhysicsObject testPhysics(50, 50, 10, true);
+  testPhysics.setVelocity(Vector2d(3, 0)); // sideways push so it bounces off the side walls too
+  RectangleCollider testCollider(Vector2d(10,10), Vector2d(50,50), &testPhysics, 0.6, 0.1, 0);
+  renderers.emplace_back(testCollider);
+
+  const float wallHalf = 50;
+  const float wallVisible = 10;
+  const float halfW = LCD_WIDTH / 2.0f;
+  const float halfH = LCD_HEIGHT / 2.0f;
+  RectangleCollider floorWall(Vector2d(halfW + 2 * wallHalf, wallHalf), Vector2d(halfW, LCD_HEIGHT - wallVisible + wallHalf), nullptr, 0, 0, 0);
+  RectangleCollider ceilingWall(Vector2d(halfW + 2 * wallHalf, wallHalf), Vector2d(halfW, wallVisible - wallHalf), nullptr, 0, 0, 0);
+  RectangleCollider leftWall(Vector2d(wallHalf, halfH + 2 * wallHalf), Vector2d(wallVisible - wallHalf, halfH), nullptr, 0, 0, 0);
+  RectangleCollider rightWall(Vector2d(wallHalf, halfH + 2 * wallHalf), Vector2d(LCD_WIDTH - wallVisible + wallHalf, halfH), nullptr, 0, 0, 0);
+  renderers.emplace_back(floorWall, GRAY);
+  renderers.emplace_back(ceilingWall, GRAY);
+  renderers.emplace_back(leftWall, GRAY);
+  renderers.emplace_back(rightWall, GRAY);
 
 
 
   while (1) {
+    LCD.Clear();
     tick_collisions();
     tick_physics();
     tick_foreground();
@@ -53,11 +69,11 @@ void tick_particles() {
 }
 
 /**
- * should tick after collisions but before rendering
+ * tick physics
  */
 void tick_physics() {
-  for (PhysicsObject o : physicsObjects) {
-    o.tick();
+  for (PhysicsObject *obj : PhysicsObject::physics_objects) {
+    obj->tick();
   }
 }
 
