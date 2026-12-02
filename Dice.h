@@ -1,0 +1,30 @@
+#pragma once
+#include "PhysicsObject.h"
+#include "RectangleCollider.h"
+#include "BoxRenderer.h"
+#include "Vector2d.h"
+#include "DiceFace.h"
+
+class Dice {
+    public:
+        // constructor with just position for now, can later pass in a dicestats struct
+        Dice(float x, float y);
+        // draws the dice
+        void tick();
+        // sets velocity
+        void launch(Vector2d);
+        // rolls a random number from the faces of the dice
+        int roll();
+        // boolean that says whether the die is at rest
+        bool atRest();
+    private:
+        PhysicsObject physics;
+        RectangleCollider collider;
+        BoxRenderer renderer;
+        // array of each face, gets initialized to 1-6
+        DiceFace faces[6];
+        // each dice gets its own rest ticks to determine once it is at rest
+        int restTicks = 0;
+        // this is so that it doesn't get set to done when spawned it, it waits until after it is launched
+        bool rolling = false;
+};
