@@ -21,8 +21,9 @@ public:
     BoxRenderer(const RectangleCollider &collider, unsigned int color);
     BoxRenderer(const RectangleCollider &collider, FEHImage sprite);
     BoxRenderer(const RectangleCollider &collider, const std::vector<FEHImage> &sprites);
-
     void tick();
+    void setFrame(int index);
+    void setAnimating(bool on);
 private:
     /**
      * fills a rectangle, trimmed to the part that's on screen
@@ -35,6 +36,9 @@ private:
     unsigned int color{};
     RendererType renderType;
     int animationCount = 0;
+    bool animating = true;
+    int frameDelay = 4;
+    int delayCount = 0;
 };
 
 

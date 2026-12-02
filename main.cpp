@@ -1,6 +1,7 @@
 #include <FEHLCD.h>
 #include <FEHRandom.h>
 #include <RectangleCollider.h>
+#include <Dice.h>
 
 #include "BoxRenderer.h"
 
@@ -15,10 +16,8 @@ static void tick_physics();
 
 int main() {
   // the physics object owns position/rotation, the collider copies them every tick
-  PhysicsObject testPhysics(50, 50, 10, true);
-  testPhysics.setVelocity(Vector2d(3, 0)); // sideways push so it bounces off the side walls too
-  RectangleCollider testCollider(Vector2d(10,10), Vector2d(50,50), &testPhysics, 0.6, 0.1, 0);
-  renderers.emplace_back(testCollider);
+  Dice testDice(10, 10);
+  testDice.launch(Vector2d(3, 0)); // sideways push so it bounces off the side walls too
 
   const float wallHalf = 50;
   const float wallVisible = 10;
@@ -40,6 +39,10 @@ int main() {
     tick_collisions();
     tick_physics();
     tick_foreground();
+    testDice.tick();
+    if (testDice.atRest()) {
+      testDice.roll();
+    }
     LCD.Update();
   }
   return 0;

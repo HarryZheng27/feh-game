@@ -1,13 +1,36 @@
 #include "Dice.h"
 #include "FEHRandom.h"
+#include "FEHImages.h"
+
+static const float HALF_SIZE = 7.0;
+static const float RESTITUTION = 0.7;
+static const float FRICTION = 0.1;
+
+static FEHImage loadSprite(char path[]) {
+    FEHImage img;
+    img.Open(path);
+    return img;
+}
+
+static std::vector<FEHImage> loadFaces() {
+    std::vector<FEHImage> images;
+    images.push_back(loadSprite("DicePipsPNG/pip1.png"));
+    images.push_back(loadSprite("DicePipsPNG/pip2.png"));
+    images.push_back(loadSprite("DicePipsPNG/pip3.png"));
+    images.push_back(loadSprite("DicePipsPNG/pip4.png"));
+    images.push_back(loadSprite("DicePipsPNG/pip5.png"));
+    images.push_back(loadSprite("DicePipsPNG/pip6.png"));
+    return images;
+}
 
 Dice::Dice(float x, float y) 
 : physics(x, y, 1, true), 
-collider(Vector2d(10, 10), Vector2d(10, 10), &physics, 0.7, 0.1, 0), 
-renderer(collider) {
+collider(Vector2d(HALF_SIZE, HALF_SIZE), Vector2d(10, 10), &physics, RESTITUTION, FRICTION, 0), 
+renderer(collider, loadFaces()) {
     for (int i = 0; i < 6; i++) {
         faces[i].dots = i + 1;
     }
+    renderer.setAnimating(false);
 }
 
 void Dice::tick() {
@@ -26,10 +49,13 @@ void Dice::launch(Vector2d v) {
     physics.setVelocity(v);
     rolling = true;
     restTicks = 0;
+    renderer.setAnimating(true);
 }
 
 int Dice::roll() {
     int rInt = Random.RandInt() % 6;
+    renderer.setAnimating(false);
+    renderer.setFrame(rInt);
     return faces[rInt].dots;
 }
 
