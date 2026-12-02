@@ -1,11 +1,15 @@
 #include <FEHLCD.h>
 #include <FEHRandom.h>
+#include <memory>
 #include <RectangleCollider.h>
 
 #include "BoxRenderer.h"
+#include "FEHUtility.h"
 #include "UIelement.h"
+#include "globals.h"
 
-static std::vector<BoxRenderer> renderers;
+static std::vector<std::unique_ptr<BoxRenderer>> renderers;
+static std::vector<std::unique_ptr<PhysicsObject>> physicsObjects;
 struct Menu {
   std::vector<UIelement *> UIelements;
 };
@@ -22,6 +26,7 @@ static void gotoStatsMenu();
 static void gotoInstructionsMenu();
 static void gotocreditsMenu();
 static void gotogameMenu();
+static void spawnBox();
 static Menu mainMenu;
 static Menu statsMenu;
 static Menu howToPlayMenu;
@@ -29,8 +34,16 @@ static Menu creditsMenu;
 static Menu gameMenu;
 static Menu *currentMenu = &mainMenu;
 static bool wasTouching = false;
+constexpr float wallHalf = 50;
+constexpr float wallVisible = 10;
+constexpr float halfW = LCD_WIDTH / 2.0f;
+constexpr float halfH = LCD_HEIGHT / 2.0f;
+
 
 int main() {
+
+  // the physics object owns position/rotation, the collider copies them every tick
+
 
   UIelement *title = new UIelement(BLACK, WHITE, "Rock Bottom", LCD_WIDTH / 2, LCD_HEIGHT * 2.5 / 12, 220, 30, nullptr);
   mainMenu.UIelements.push_back(title);
@@ -55,12 +68,15 @@ int main() {
   statsMenu.UIelements.push_back(diceThrownStat);
 
   UIelement *titleCredits = new UIelement(BLACK, WHITE, "Credits", LCD_WIDTH / 2, LCD_HEIGHT * 2.5 / 12, 220, 30, nullptr);
+
   creditsMenu.UIelements.push_back(titleCredits);
   creditsMenu.UIelements.push_back(backButton);
 
   UIelement *titleGame = new UIelement(BLACK, WHITE, "Game :>", LCD_WIDTH / 2, LCD_HEIGHT * 2.5 / 12, 220, 30, nullptr);
+  UIelement *spawnButton = new UIelement(BLACK, WHITE, "Spawn", LCD_WIDTH - 40 ,  15, 80, 30, spawnBox);
   gameMenu.UIelements.push_back(titleGame);
   gameMenu.UIelements.push_back(backButton);
+  gameMenu.UIelements.push_back(spawnButton);
 
   UIelement *titleInstructions = new UIelement(BLACK, WHITE, "How to Play", LCD_WIDTH / 2, LCD_HEIGHT * 2.5 / 12, 220, 30, nullptr);
   UIelement *Instructions = new UIelement(BLACK, WHITE, "Click top of screen", LCD_WIDTH / 2, LCD_HEIGHT / 12 * 5, LCD_WIDTH, 30, nullptr);
@@ -75,25 +91,7 @@ int main() {
   howToPlayMenu.UIelements.push_back(Instructions4);
   howToPlayMenu.UIelements.push_back(backButton);
 
-  // the physics object owns position/rotation, the collider copies them every tick
-  // PhysicsObject testPhysics(50, 50, 10, true);
-  // testPhysics.setVelocity(Vector2d(3, 0)); // sideways push so it bounces off the side walls too
-  // RectangleCollider testCollider(Vector2d(10,10), Vector2d(50,50), &testPhysics, 0.6, 0.1, 0);
-  // renderers.emplace_back(testCollider);
 
-  // debug
-  // const float wallHalf = 50;
-  // const float wallVisible = 10;
-  // const float halfW = LCD_WIDTH / 2.0f;
-  // const float halfH = LCD_HEIGHT / 2.0f;
-  // RectangleCollider floorWall(Vector2d(halfW + 2 * wallHalf, wallHalf), Vector2d(halfW, LCD_HEIGHT - wallVisible + wallHalf), nullptr, 0, 0, 0);
-  // RectangleCollider ceilingWall(Vector2d(halfW + 2 * wallHalf, wallHalf), Vector2d(halfW, wallVisible - wallHalf), nullptr, 0, 0, 0);
-  // RectangleCollider leftWall(Vector2d(wallHalf, halfH + 2 * wallHalf), Vector2d(wallVisible - wallHalf, halfH), nullptr, 0, 0, 0);
-  // RectangleCollider rightWall(Vector2d(wallHalf, halfH + 2 * wallHalf), Vector2d(LCD_WIDTH - wallVisible + wallHalf, halfH), nullptr, 0, 0, 0);
-  // renderers.emplace_back(floorWall, GRAY);
-  // renderers.emplace_back(ceilingWall, GRAY);
-  // renderers.emplace_back(leftWall, GRAY);
-  // renderers.emplace_back(rightWall, GRAY);
 
 
   backToMainMenu();
@@ -104,6 +102,7 @@ int main() {
     tick_foreground();
     tick_UI();
     LCD.Update();
+    Sleep(50);
   }
   return 0;
 }
@@ -120,7 +119,7 @@ void tick_background() {
  */
 void tick_foreground() {
   for (auto & renderer : renderers) {
-    renderer.tick();
+    renderer->tick();
   }
 }
 
@@ -135,7 +134,7 @@ void tick_particles() {
  * tick physics
  */
 void tick_physics() {
-  for (PhysicsObject *obj : PhysicsObject::physics_objects) {
+  for (auto & obj : physicsObjects) {
     obj->tick();
   }
 }
@@ -144,7 +143,7 @@ void tick_physics() {
  * should tick before everything pretty much
  */
 void tick_collisions() {
-  for (RectangleCollider *collider : RectangleCollider::colliders) {
+  for (auto & collider : collidersListGlobal) {
     collider->tick();
   }
 }
@@ -182,7 +181,26 @@ void gotocreditsMenu() {
 }
 
 void gotogameMenu() {
+  std::cout << "clicked" << std::endl;
+
+  static bool wallsCreated = false;
+  if (!wallsCreated) {
+    wallsCreated = true;
+    collidersListGlobal.push_back(std::make_unique<RectangleCollider>(Vector2d(halfW + 2 * wallHalf, wallHalf), Vector2d(halfW, LCD_HEIGHT - wallVisible + wallHalf), 0, 0, 0));
+    renderers.push_back(std::make_unique<BoxRenderer>(*collidersListGlobal.back(), GRAY));
+    collidersListGlobal.push_back(std::make_unique<RectangleCollider>(Vector2d(halfW + 2 * wallHalf, wallHalf), Vector2d(halfW, wallVisible - wallHalf), 0, 0, 0));
+    renderers.push_back(std::make_unique<BoxRenderer>(*collidersListGlobal.back(), GRAY));
+    collidersListGlobal.push_back(std::make_unique<RectangleCollider>(Vector2d(wallHalf, halfH + 2 * wallHalf), Vector2d(wallVisible - wallHalf, halfH), 0, 0, 0));
+    renderers.push_back(std::make_unique<BoxRenderer>(*collidersListGlobal.back(), GRAY));
+    collidersListGlobal.push_back(std::make_unique<RectangleCollider>(Vector2d(wallHalf, halfH + 2 * wallHalf), Vector2d(LCD_WIDTH - wallVisible + wallHalf, halfH), 0, 0, 0));
+    renderers.push_back(std::make_unique<BoxRenderer>(*collidersListGlobal.back(), GRAY));
+  }
   currentMenu = &gameMenu;
+
+}
+
+void spawnBox() {
+
 }
 
 void gotoInstructionsMenu() {

@@ -74,5 +74,4 @@ public:
    */
   void tick();
 
-  static std::vector<PhysicsObject*> physics_objects;
 };

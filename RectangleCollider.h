@@ -79,8 +79,6 @@ private:
   static void project(const std::array<Vector2d, 4> &corners, Vector2d axis, float &min, float &max);
 
 public:
-  static std::vector<RectangleCollider *> colliders;
-
   /**
    * Constructor
    * @param size Vector2d containing the size of the rectangle, when added to the center gives the top right corner
@@ -91,6 +89,9 @@ public:
    * @param rotation initial rotation in radians
    */
   RectangleCollider(Vector2d size, Vector2d pos, PhysicsObject *physics_object, float bounciness, float friction, float rotation);
+
+  RectangleCollider(Vector2d size, Vector2d pos, float bounciness, float friction, float rotation);
+
 
   /**
    * tick the collider

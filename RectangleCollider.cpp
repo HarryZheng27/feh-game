@@ -4,17 +4,22 @@
 #include <cmath>
 #include <limits>
 
+#include "BoxRenderer.h"
+#include "globals.h"
 #include "Vector2d.h"
 
-
-std::vector<RectangleCollider *> RectangleCollider::colliders;
 
 RectangleCollider::RectangleCollider(Vector2d size, Vector2d pos, PhysicsObject *physics_object, float bounciness, float friction, float rotation) : size(size),
                                                                                                                                                      pos(pos), rotation(rotation) {
     this->physicsObject = physics_object;
     this->bounciness = bounciness;
     this->friction = friction;
-    colliders.push_back(this);
+}
+
+RectangleCollider::RectangleCollider(Vector2d size, Vector2d pos, float bounciness, float friction, float rotation) : size(size), pos(pos), rotation(rotation) {
+    this->physicsObject = nullptr;
+    this->bounciness = bounciness;
+    this->friction = friction;
 }
 
 void RectangleCollider::syncFromPhysics() {
@@ -26,15 +31,18 @@ void RectangleCollider::syncFromPhysics() {
 
 void RectangleCollider::tick() {
     // no need to parse collisions if the physics object isn't dynamic
-    if (physicsObject == nullptr || !physicsObject->isDynamic()) {
+    if (physicsObject == nullptr) {
+        return;
+    }
+    if (!physicsObject->isDynamic()) {
         return;
     }
 
     syncFromPhysics();
-    for (RectangleCollider* collider : colliders) {
-        if (collider != this) {
+    for (auto &collider: collidersListGlobal) {
+        if (collider.get() != this) {
             collider->syncFromPhysics();
-            const CollisionResult hit = checkCollision(collider);
+            const CollisionResult hit = checkCollision(collider.get());
             if (hit.colliding) {
                 resolveCollision(hit);
             }

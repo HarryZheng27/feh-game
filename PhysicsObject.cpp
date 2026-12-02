@@ -1,6 +1,5 @@
 #include "PhysicsObject.h"
 
-std::vector<PhysicsObject *> PhysicsObject::physics_objects;
 
 PhysicsObject::PhysicsObject(const float x, const float y, const float mass, const bool dynamic)
     : dynamic(dynamic), mass(mass), posX(x), posY(y) {
@@ -8,7 +7,6 @@ PhysicsObject::PhysicsObject(const float x, const float y, const float mass, con
     velY = 0;
     rotation = 0;
     angularVelocity = 0;
-    physics_objects.push_back(this);
 }
 
 void PhysicsObject::applyForceFromOther(float force, PhysicsObject other) {
