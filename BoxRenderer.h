@@ -37,7 +37,7 @@ private:
     RendererType renderType;
     int animationCount = 0;
     bool animating = true;
-    int frameDelay = 4;
+    int frameDelay = 6;
     int delayCount = 0;
 };
 

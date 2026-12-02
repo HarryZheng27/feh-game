@@ -58,7 +58,7 @@ void BoxRenderer::tick() {
             break;
         case RendererType::COLLIDER_WITH_ANIMATION:
             sprites[animationCount].Draw(left, top);
-            if (++animationCount && ++delayCount >= frameDelay) {
+            if (animating && ++delayCount >= frameDelay) {
                 delayCount = 0;
                 if (++animationCount >= sprites.size()) {
                     animationCount = 0;
