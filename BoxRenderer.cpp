@@ -36,7 +36,11 @@ void BoxRenderer::fillClipped(int left, int top, int width, int height) {
 }
 
 void BoxRenderer::tick() {
-    // collider pos is the center and size is half-extents, LCD wants top-left corner and full width/height
+    /**
+     *collider pos is the center and size is half-extents, LCD wants top-left corner and full width/height
+     *which is awesome and definitely not annoying now that I have to do rotating
+     */
+
     const Vector2d pos = collider->getPos();
     const Vector2d size = collider->getSize();
     const int left = static_cast<int>(pos.x - size.x);
