@@ -1,6 +1,7 @@
 #include "PhysicsObject.h"
 
-std::vector<PhysicsObject *> PhysicsObject::physics_objects;
+#include <cmath>
+
 
 PhysicsObject::PhysicsObject(const float x, const float y, const float mass, const bool dynamic)
     : dynamic(dynamic), mass(mass), posX(x), posY(y) {
@@ -8,7 +9,7 @@ PhysicsObject::PhysicsObject(const float x, const float y, const float mass, con
     velY = 0;
     rotation = 0;
     angularVelocity = 0;
-    physics_objects.push_back(this);
+    inertia = mass;
 }
 
 void PhysicsObject::applyForceFromOther(float force, PhysicsObject other) {
@@ -28,27 +29,21 @@ void PhysicsObject::applyForceFromOther(float force, PhysicsObject other) {
 }
 
 void PhysicsObject::tick() {
-    if (dynamic) {
-        posY += velY;
-        posX += velX;
-        velY += GRAVITY_CONSTANT; // +y is down on the LCD
-        rotation += angularVelocity;
-    }
-
-}
-
-void PhysicsObject::applyForceFromLocation(Vector2d force, Vector2d loc) {
     if (!dynamic) {
         return;
     }
+    velY += GRAVITY_CONSTANT; // +y is down on the LCD
+    posY += velY;
+    posX += velX;
+    if (std::fabs(angularVelocity) < 0.002f) {
+        angularVelocity = 0;
+    }
+    rotation += angularVelocity;
+    angularVelocity *= 0.99f;
+}
 
-    velX += force.x / mass;
-    velY += force.y / mass;
-
-    const Vector2d r(loc.x - posX, loc.y - posY);
-    const float torque = r.x * force.y - r.y * force.x;
-
-    angularVelocity += torque / mass;
+void PhysicsObject::applyForceFromLocation(const Vector2d force, const Vector2d loc) {
+    applyImpulse(force, loc.subtract(getPos()));
 }
 
 Vector2d PhysicsObject::getPos() const {
@@ -81,4 +76,51 @@ void PhysicsObject::translate(const Vector2d offset) {
 
 bool PhysicsObject::isDynamic() const {
     return dynamic;
+}
+
+float PhysicsObject::getMass() const {
+    return mass;
+}
+
+float PhysicsObject::getInertia() const {
+    return inertia;
+}
+
+void PhysicsObject::setInertia(const float newInertia) {
+    inertia = newInertia;
+}
+
+float PhysicsObject::getAngularVelocity() const {
+    return angularVelocity;
+}
+
+void PhysicsObject::setAngularVelocity(const float newAngularVelocity) {
+    if (dynamic) {
+        angularVelocity = newAngularVelocity;
+    }
+}
+
+void PhysicsObject::setRotation(const float newRotation) {
+    rotation = newRotation;
+}
+
+float PhysicsObject::getInverseMass() const {
+    return dynamic ? 1.0f / mass : 0.0f;
+}
+
+float PhysicsObject::getInverseInertia() const {
+    return dynamic ? 1.0f / inertia : 0.0f;
+}
+
+void PhysicsObject::applyImpulse(const Vector2d impulse, const Vector2d contactOffset) {
+    if (!dynamic) {
+        return;
+    }
+    velX += impulse.x / mass;
+    velY += impulse.y / mass;
+    angularVelocity += contactOffset.cross(impulse) / inertia;
+}
+
+Vector2d PhysicsObject::getPointVelocity(const Vector2d offset) const {
+    return getVelocity().add(offset.perpendicular().scale(angularVelocity));
 }

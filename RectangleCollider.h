@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <memory>
 #include <vector>
 
 #include "PhysicsObject.h"
@@ -20,14 +21,14 @@ struct CollisionResult {
   Vector2d normal;
 
   /**
-   * collision depth
+   * collision depth, negative if they're just barely not touching
    */
   float depth = 0;
 
   /**
-   * collision point
+   * collision points
    */
-  Vector2d contact;
+  std::vector<Vector2d> contacts;
 };
 
 class RectangleCollider {
@@ -36,20 +37,21 @@ private:
   Vector2d pos;
   float rotation{};
   PhysicsObject *physicsObject;
+  std::unique_ptr<PhysicsObject> ownedPhysicsObject; // static body made for colliders that weren't given one
   float bounciness, friction;
 
   /**
-   * checks for a collision with another collider, uses SAT
+   * checks for a collision with another collider, using SAT
    * @param other the collider to check against
    * @return the collision result
    */
   CollisionResult checkCollision(const RectangleCollider *other) const;
 
   /**
-   * given a collision result, figure out what to do with the physics object
-   * @param hit the collision to resolve
+   * moves this and another collider apart if they overlap, split by mass, where the larger mass object moves less
+   * @param other the collider to move away from
    */
-  void resolveCollision(const CollisionResult &hit);
+  void separateFrom(RectangleCollider *other);
 
   /**
    * copies position and rotation from the physics object bound to this
@@ -57,45 +59,36 @@ private:
   void syncFromPhysics();
 
   /**
+   * gets the edge of this whose outside faces the most toward a direction
+   * @param direction the direction to face
+   * @return the edge's 2 corners, in the same order as getPoints
+   */
+  std::array<Vector2d, 2> getEdgeFacing(Vector2d direction) const;
+
+public:
+  /**
    * gets the corners of this, in order going around the rectangle
    * @return the 4 corners
    */
   std::array<Vector2d, 4> getPoints() const;
-
-  /**
-   * checks if a point is inside this
-   * @param point the point to check
-   * @return true if the point is inside or on the edge of this
-   */
-  bool containsPoint(Vector2d point) const;
-
-  /**
-   * projects corners onto an axis and finds the range they cover
-   * @param corners the corners to project
-   * @param axis unit vector to project onto
-   * @param min set to the smallest projection
-   * @param max set to the largest projection
-   */
-  static void project(const std::array<Vector2d, 4> &corners, Vector2d axis, float &min, float &max);
-
-public:
-  static std::vector<RectangleCollider *> colliders;
-
   /**
    * Constructor
    * @param size Vector2d containing the size of the rectangle, when added to the center gives the top right corner
    * @param pos Vector2d containing the position of the center of the collider
-   * @param physics_object physics object to bind to, use NULL if none
+   * @param physics_object physics object to bind to, nullptr makes a static one
    * @param bounciness how much the object "bounces"
    * @param friction inverse of how much the object slides
    * @param rotation initial rotation in radians
    */
   RectangleCollider(Vector2d size, Vector2d pos, PhysicsObject *physics_object, float bounciness, float friction, float rotation);
 
+  RectangleCollider(Vector2d size, Vector2d pos, float bounciness, float friction, float rotation);
+
+
   /**
-   * tick the collider
+   * finds every collision between colliders in collidersListGlobal and resolves them all together, call once per tick
    */
-  void tick();
+  static void solveAllCollisions();
 
   Vector2d getPos() const;
 

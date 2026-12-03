@@ -34,6 +34,14 @@ float Vector2d::getMagnitude() const {
   return std::sqrt(x*x + y*y);
 }
 
+float Vector2d::cross(const Vector2d other) const {
+  return x * other.y - y * other.x;
+}
+
+Vector2d Vector2d::perpendicular() const {
+  return {-y, x};
+}
+
 Vector2d Vector2d::getAverage(const std::vector<Vector2d > &points) {
   float avgx = 0;
   float avgy = 0;

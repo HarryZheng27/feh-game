@@ -28,7 +28,7 @@ private:
     /**
      * fills a rectangle, trimmed to the part that's on screen
      */
-    static void fillClipped(int left, int top, int width, int height);
+    void drawRectangle();
 
     const RectangleCollider *collider; // pointer so the renderer follows the real (ticked) collider
     FEHImage sprite;

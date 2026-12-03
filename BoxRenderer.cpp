@@ -5,6 +5,9 @@
 #include "BoxRenderer.h"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
+#include <limits>
 
 BoxRenderer::BoxRenderer(const RectangleCollider &collider) : collider(&collider) {
     renderType = RendererType::DEFAULT;
@@ -22,36 +25,57 @@ BoxRenderer::BoxRenderer(const RectangleCollider &collider, const std::vector<FE
     renderType = RendererType::COLLIDER_WITH_ANIMATION;
 }
 
-void BoxRenderer::fillClipped(int left, int top, int width, int height) {
-    // make sure we don't try to render off the screen
-    int right = left + width;
-    int bottom = top + height;
-    left = std::max(left, 0);
-    top = std::max(top, 0);
-    right = std::min(right, LCD_WIDTH);
-    bottom = std::min(bottom, LCD_HEIGHT);
-    if (right > left && bottom > top) {
-        LCD.FillRectangle(left, top, right - left, bottom - top);
+void BoxRenderer::drawRectangle() {
+    const std::array<Vector2d, 4> points = collider->getPoints();
+    // find max and min y coords of current rectangle
+    float top = points[0].y, bottom = points[0].y;
+    for (const Vector2d &point : points) {
+        top = std::min(top, point.y);
+        bottom = std::max(bottom, point.y);
+    }
+
+    // find max and min x coords of each line from minY and maxY
+    const int firstRow = std::max(0, static_cast<int>(std::ceil(top)));
+    const int lastRow = std::min(LCD_HEIGHT - 1, static_cast<int>(std::floor(bottom)));
+    for (int row = firstRow; row <= lastRow; ++row) {
+        float left = std::numeric_limits<float>::max();
+        float right = std::numeric_limits<float>::lowest();
+        for (int i = 0; i < 4; ++i) {
+            const Vector2d a = points[i];
+            const Vector2d b = points[(i + 1) % 4];
+            // if the 2 points are both below or both above the current row then don't calculate.
+            if ((a.y <= row) != (b.y <= row)) {
+                //intercept
+                const float x = a.x + (row - a.y) * (b.x - a.x) / (b.y - a.y);
+                left = std::min(left, x);
+                right = std::max(right, x);
+            }
+        }
+
+        // clip to screen edges and draw
+        const int leftPixel = std::max(0, static_cast<int>(std::lround(std::max(left, -1.0f))));
+        const int rightPixel = std::min(LCD_WIDTH - 1, static_cast<int>(std::lround(std::min(right, static_cast<float>(LCD_WIDTH)))));
+        if (leftPixel <= rightPixel) {
+            LCD.DrawLine(leftPixel, row, rightPixel, row);
+        }
     }
 }
 
 void BoxRenderer::tick() {
-    // collider pos is the center and size is half-extents, LCD wants top-left corner and full width/height
+    // sprites are drawn from the top-left corner, collider pos is the center and size is half-extents
     const Vector2d pos = collider->getPos();
     const Vector2d size = collider->getSize();
     const int left = static_cast<int>(pos.x - size.x);
     const int top = static_cast<int>(pos.y - size.y);
-    const int width = static_cast<int>(size.x * 2);
-    const int height = static_cast<int>(size.y * 2);
 
     switch (renderType) {
         case RendererType::DEFAULT:
             LCD.SetFontColor(PURPLE);
-            fillClipped(left, top, width, height);
+            drawRectangle();
             break;
         case RendererType::COLLIDER_COLORED:
             LCD.SetFontColor(color);
-            fillClipped(left, top, width, height);
+            drawRectangle();
             break;
         case RendererType::COLLIDER_WITH_SPRITE:
             sprite.Draw(left, top);
