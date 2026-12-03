@@ -7,7 +7,8 @@
 #include "BoxRenderer.h"
 
 static std::vector<BoxRenderer> renderers;
-
+static const int FUSE_TICKS = 120;
+static const int EXPLOSION_SIZE = 32;
 
 static void tick_foreground();
 static void tick_particles();
@@ -40,10 +41,15 @@ int main() {
     tick_collisions();
     tick_physics();
     tick_foreground();
-    expRender.Tick(16, Vector2d(10, 10));
     testDice.tick();
+    expRender.tick();
     if (testDice.atRest()) {
       testDice.roll();
+      testDice.lightFuse(FUSE_TICKS);
+    }
+    if (testDice.fuseFinished()) {
+      testDice.explode(EXPLOSION_SIZE);
+      expRender.create(EXPLOSION_SIZE, testDice.getPos());
     }
     LCD.Update();
   }

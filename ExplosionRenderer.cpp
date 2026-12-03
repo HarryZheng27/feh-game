@@ -1,7 +1,7 @@
 #include <ExplosionRenderer.h>
 #include <FEHImages.h>
 
-static int const FRAME_DELAY = 5;
+static int const FRAME_DELAY = 8;
 
 static std::vector<FEHImage> activeImages;
 
@@ -27,20 +27,27 @@ static void openExplosions() {
 
 ExplosionRenderer::ExplosionRenderer() {
     openExplosions();
+    sizeSet = -1;
 }
 
-void ExplosionRenderer::Create(int size, Vector2d pos) {
-    activeImages[0].Draw(pos.x, pos.y);
+void ExplosionRenderer::create(int size, Vector2d pos) {
+    position = position = Vector2d(pos.x - size / 2, pos.y - size / 2);
+    frameCount = 0;
+    animationCount = 0;
+    playing = true;
+    sizeSet = size;
 }
 
-void ExplosionRenderer::Tick(int size, Vector2d pos) {
-    if (frameCount < FRAME_DELAY) {
-        frameCount++;
-        activeImages[animationCount].Draw(pos.x, pos.y);
-    } else {
-        if (animationCount < activeImages.size()) {
-            animationCount++;
-            activeImages[animationCount].Draw(pos.x, pos.y);
+void ExplosionRenderer::tick() {
+    if (!playing) {
+        return;
+    }
+
+    activeImages[animationCount].Draw(position.x, position.y);
+    if (++frameCount >= FRAME_DELAY) {
+        frameCount = 0;
+        if (++animationCount >= activeImages.size()) {
+            playing = false;
         }
     }
 }

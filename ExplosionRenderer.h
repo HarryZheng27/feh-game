@@ -6,8 +6,11 @@ class ExplosionRenderer {
     // constructor opens explosion images
     ExplosionRenderer();
     // plays the explosion of YxY size, at x, y
-    void Tick(int size, Vector2d pos);
-    void Create(int size, Vector2d pos);
-    int frameCount = 0;
-    int animationCount = 0;
+    void tick();
+    void create(int size, Vector2d pos);
+    Vector2d position;
+    bool playing = false;
+    int frameCount;
+    int animationCount;
+    int sizeSet;
 };

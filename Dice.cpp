@@ -31,6 +31,7 @@ renderer(collider, loadFaces()) {
         faces[i].dots = i + 1;
     }
     renderer.setAnimating(false);
+    exploded = false;
 }
 
 void Dice::tick() {
@@ -64,12 +65,33 @@ bool Dice::atRest() {
         rolling = false;
         return true;
     }
-}
-
-void Dice::explode(int size) {
-    
+    return false;
 }
 
 Vector2d Dice::getPos() {
     return collider.getPos();
+}
+
+void Dice::explode(int size) {
+    exploded = true;
+}
+
+bool Dice::isExploded() {
+    return exploded;
+}
+
+void Dice::lightFuse(int ticks) {
+    fuseTicks = ticks;
+}
+
+bool Dice::fuseFinished() {
+    if (fuseTicks < 0) {
+        return false;
+    }
+    if (fuseTicks > 0) {
+        fuseTicks--;
+        return false;
+    }
+    fuseTicks = -1;
+    return true;
 }

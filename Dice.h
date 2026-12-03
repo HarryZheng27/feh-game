@@ -19,6 +19,9 @@ class Dice {
         bool atRest();
         void explode(int size);
         Vector2d getPos();
+        bool isExploded();
+        void lightFuse(int ticks);
+        bool fuseFinished();
     private:
         PhysicsObject physics;
         RectangleCollider collider;
@@ -29,4 +32,6 @@ class Dice {
         int restTicks = 0;
         // this is so that it doesn't get set to done when spawned it, it waits until after it is launched
         bool rolling = false;
+        bool exploded;
+        int fuseTicks = -1;
 };
