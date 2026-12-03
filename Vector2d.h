@@ -72,5 +72,17 @@ public:
    */
   float getMagnitude() const;
 
+  /**
+   * 2d cross product, the z of the 3d cross product
+   * @param other the vector to cross with
+   * @return x * other.y - y * other.x
+   */
+  float cross(Vector2d other) const;
+
+  /**
+   * @return this rotated 90 degrees, (-y, x)
+   */
+  Vector2d perpendicular() const;
+
   static Vector2d getAverage(const std::vector<Vector2d> &points);
 };

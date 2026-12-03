@@ -1,6 +1,6 @@
 #pragma once
 
-#define GRAVITY_CONSTANT 0.2 // pixels/frame^2, POSITIVE! (screen y grows downward)
+#define GRAVITY_CONSTANT 0.4 // pixels/frame^2, POSITIVE! (screen y grows downward)
 #include <vector>
 
 #include "Vector2d.h"
@@ -16,6 +16,7 @@ private:
   float velY;
   float rotation;
   float angularVelocity;
+  float inertia;
 
 
 public:
@@ -68,6 +69,36 @@ public:
    * @return whether this is dynamic
    */
   bool isDynamic() const;
+
+  float getMass() const;
+  float getInertia() const;
+  void setInertia(float newInertia);
+  float getAngularVelocity() const;
+  void setAngularVelocity(float newAngularVelocity);
+  void setRotation(float newRotation);
+
+  /**
+   * @return 1 / mass, or 0 if this isn't dynamic (infinite mass)
+   */
+  float getInverseMass() const;
+
+  /**
+   * @return 1 / inertia, or 0 if this isn't dynamic (infinite inertia)
+   */
+  float getInverseInertia() const;
+
+  /**
+   * instantly changes velocity and spin as if hit at a point, does nothing if this isn't dynamic
+   * @param impulse the impulse to apply
+   * @param contactOffset where it's applied, relative to the center of this
+   */
+  void applyImpulse(Vector2d impulse, Vector2d contactOffset);
+
+  /**
+   * @param offset point relative to the center of this
+   * @return velocity of that point, including spin
+   */
+  Vector2d getPointVelocity(Vector2d offset) const;
 
   /**
    * tick this

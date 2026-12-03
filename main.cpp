@@ -72,9 +72,7 @@ int main() {
   creditsMenu.UIelements.push_back(titleCredits);
   creditsMenu.UIelements.push_back(backButton);
 
-  UIelement *titleGame = new UIelement(BLACK, WHITE, "Game :>", LCD_WIDTH / 2, LCD_HEIGHT * 2.5 / 12, 220, 30, nullptr);
   UIelement *spawnButton = new UIelement(BLACK, WHITE, "Spawn", LCD_WIDTH - 40 ,  15, 80, 30, spawnBox);
-  gameMenu.UIelements.push_back(titleGame);
   gameMenu.UIelements.push_back(backButton);
   gameMenu.UIelements.push_back(spawnButton);
 
@@ -102,7 +100,7 @@ int main() {
     tick_foreground();
     tick_UI();
     LCD.Update();
-    Sleep(50);
+    Sleep(10);
   }
   return 0;
 }
@@ -143,9 +141,7 @@ void tick_physics() {
  * should tick before everything pretty much
  */
 void tick_collisions() {
-  for (auto & collider : collidersListGlobal) {
-    collider->tick();
-  }
+  RectangleCollider::solveAllCollisions();
 }
 
 void tick_UI() {
@@ -200,7 +196,10 @@ void gotogameMenu() {
 }
 
 void spawnBox() {
-
+  physicsObjects.push_back((std::make_unique<PhysicsObject>(150, 50, 1, true)));
+  physicsObjects.back()->setVelocity({3, 0});
+  collidersListGlobal.push_back(std::make_unique<RectangleCollider>(Vector2d(5, 5), Vector2d(150, 50), physicsObjects.back().get(), 0.3, 0.1, 0));
+  renderers.push_back(std::make_unique<BoxRenderer>(*collidersListGlobal.back(), PINK));
 }
 
 void gotoInstructionsMenu() {
