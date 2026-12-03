@@ -20,7 +20,6 @@ int main() {
   Dice testDice(10, 10);
   testDice.launch(Vector2d(3, 0)); // sideways push so it bounces off the side walls too
   ExplosionRenderer expRender;
-  expRender.Create(16, Vector2d(10, 10));
   const float wallHalf = 50;
   const float wallVisible = 10;
   const float halfW = LCD_WIDTH / 2.0f;
