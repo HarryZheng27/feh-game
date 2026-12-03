@@ -1,6 +1,8 @@
 #include "Dice.h"
+#include <algorithm>
 #include "FEHRandom.h"
 #include "FEHImages.h"
+#include "globals.h"
 
 static const float HALF_SIZE = 7.0;
 static const float RESTITUTION = 0.7;
@@ -23,10 +25,16 @@ static std::vector<FEHImage> loadFaces() {
     return images;
 }
 
+static RectangleCollider *addCollider(float x, float y, PhysicsObject *physics) {
+    collidersListGlobal.push_back(std::make_unique<RectangleCollider>(
+        Vector2d(HALF_SIZE, HALF_SIZE), Vector2d(x, y), physics, RESTITUTION, FRICTION, 0));
+    return collidersListGlobal.back().get();
+}
+
 Dice::Dice(float x, float y) 
 : physics(x, y, 1, true), 
-collider(Vector2d(HALF_SIZE, HALF_SIZE), Vector2d(10, 10), &physics, RESTITUTION, FRICTION, 0), 
-renderer(collider, loadFaces()) {
+collider(addCollider(x, y, &physics)), 
+renderer(*collider, loadFaces()) {
     for (int i = 0; i < 6; i++) {
         faces[i].dots = i + 1;
     }
@@ -34,7 +42,17 @@ renderer(collider, loadFaces()) {
     exploded = false;
 }
 
+Dice::~Dice() {
+    for (int i = 0; i < collidersListGlobal.size(); i++) {
+        if (collidersListGlobal[i].get() == collider) {   
+            collidersListGlobal.erase(collidersListGlobal.begin() + i);
+            break;                                        
+        }
+    }
+}
+
 void Dice::tick() {
+    physics.tick();
     renderer.tick();
     if (rolling) {
         // magic number; i have no idea why 5.9 is the number that works it just is don't ask, fix when collision is fixed 
@@ -50,6 +68,7 @@ void Dice::launch(Vector2d v) {
     physics.setVelocity(v);
     rolling = true;
     restTicks = 0;
+    fuseTicks = -1;
     renderer.setAnimating(true);
 }
 
@@ -69,7 +88,7 @@ bool Dice::atRest() {
 }
 
 Vector2d Dice::getPos() {
-    return collider.getPos();
+    return collider->getPos();
 }
 
 void Dice::explode(int size) {

@@ -13,8 +13,8 @@
 static std::vector<std::unique_ptr<BoxRenderer>> renderers;
 static std::vector<std::unique_ptr<PhysicsObject>> physicsObjects;
 static std::unique_ptr<Dice> die;
-static std::unique_ptr<ExplosionRenderer> expRender;
-static const int FUSE_TICKS = 120;
+static std::unique_ptr<ExplosionRenderer> expRenderer;
+static const int FUSE_TICKS = 90;
 static const int EXPLOSION_SIZE = 32;
 struct Menu {
   std::vector<UIelement *> UIelements;
@@ -98,13 +98,16 @@ int main() {
 
 
 
-
+  expRenderer = std::make_unique<ExplosionRenderer>();
   backToMainMenu();
   while (1) {
     LCD.Clear();
     tick_collisions();
     tick_physics();
     tick_foreground();
+    if (currentMenu == &gameMenu) {
+      tick_dice();
+    }
     tick_UI();
     LCD.Update();
     Sleep(10);
@@ -203,12 +206,26 @@ void gotogameMenu() {
 }
 
 void spawnBox() {
-  physicsObjects.push_back((std::make_unique<PhysicsObject>(150, 50, 1, true)));
-  physicsObjects.back()->setVelocity({3, 0});
-  collidersListGlobal.push_back(std::make_unique<RectangleCollider>(Vector2d(5, 5), Vector2d(150, 50), physicsObjects.back().get(), 0.3, 0.1, 0));
-  renderers.push_back(std::make_unique<BoxRenderer>(*collidersListGlobal.back(), PINK));
+  die = std::make_unique<Dice>(150, 50);  // replaces any die already out
+  die->launch(Vector2d(3, 0));
 }
 
 void gotoInstructionsMenu() {
   currentMenu = &howToPlayMenu;
+}
+
+void tick_dice() {
+  if (die) {
+    die->tick();
+    if (die->atRest()) {
+      die->roll();
+      die->lightFuse(FUSE_TICKS);
+    }
+    if (die->fuseFinished()) {
+      die->explode(EXPLOSION_SIZE);
+      expRenderer->create(EXPLOSION_SIZE, die->getPos());
+      die.reset();
+    }
+  }
+  expRenderer->tick();
 }

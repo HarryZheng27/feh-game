@@ -9,6 +9,8 @@ class Dice {
     public:
         // constructor with just position for now, can later pass in a dicestats struct
         Dice(float x, float y);
+        // removes collider from the global list
+        ~Dice();
         // draws the dice
         void tick();
         // sets velocity
@@ -24,7 +26,7 @@ class Dice {
         bool fuseFinished();
     private:
         PhysicsObject physics;
-        RectangleCollider collider;
+        RectangleCollider *collider;
         BoxRenderer renderer;
         // array of each face, gets initialized to 1-6
         DiceFace faces[6];
