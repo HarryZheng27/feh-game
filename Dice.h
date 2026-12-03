@@ -17,6 +17,8 @@ class Dice {
         int roll();
         // boolean that says whether the die is at rest
         bool atRest();
+        void explode(int size);
+        Vector2d getPos();
     private:
         PhysicsObject physics;
         RectangleCollider collider;

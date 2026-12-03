@@ -65,3 +65,11 @@ bool Dice::atRest() {
         return true;
     }
 }
+
+void Dice::explode(int size) {
+    
+}
+
+Vector2d Dice::getPos() {
+    return collider.getPos();
+}
