@@ -35,7 +35,7 @@ class RectangleCollider {
 private:
   Vector2d size;
   Vector2d pos;
-  float rotation{};
+  float rotation{}; //{} initializes to 0.0f
   PhysicsObject *physicsObject;
   std::unique_ptr<PhysicsObject> ownedPhysicsObject; // static body made for colliders that weren't given one
   float bounciness, friction;
@@ -66,6 +66,8 @@ private:
   std::array<Vector2d, 2> getEdgeFacing(Vector2d direction) const;
 
 public:
+  float getRotation() const;
+
   /**
    * gets the corners of this, in order going around the rectangle
    * @return the 4 corners
