@@ -48,6 +48,8 @@ constexpr float wallHalf = 50;
 constexpr float wallVisible = 10;
 constexpr float halfW = LCD_WIDTH / 2.0f;
 constexpr float halfH = LCD_HEIGHT / 2.0f;
+static const int DAMAGE_PER_PIP = 20;
+static const int BLAST_RADIUS = 20;
 
 
 int main() {
@@ -99,10 +101,9 @@ int main() {
   howToPlayMenu.UIelements.push_back(Instructions4);
   howToPlayMenu.UIelements.push_back(backButton);
 
-
-
   expRenderer = std::make_unique<ExplosionRenderer>();
   backToMainMenu();
+
   while (1) {
     LCD.Clear();
     tick_collisions();
@@ -237,6 +238,7 @@ void tick_dice() {
     if (die->fuseFinished()) {
       die->explode(EXPLOSION_SIZE);
       expRenderer->create(EXPLOSION_SIZE, die->getPos());
+      ground.damage(die->getPos(), BLAST_RADIUS, die->getLastRoll() * DAMAGE_PER_PIP);
       die.reset();
     }
   }

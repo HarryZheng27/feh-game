@@ -24,6 +24,7 @@ class Dice {
         bool isExploded();
         void lightFuse(int ticks);
         bool fuseFinished();
+        int getLastRoll();
     private:
         PhysicsObject physics;
         RectangleCollider *collider;
@@ -36,4 +37,5 @@ class Dice {
         bool rolling = false;
         bool exploded;
         int fuseTicks = -1;
+        int lastRoll;
 };
