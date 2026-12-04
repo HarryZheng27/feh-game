@@ -9,6 +9,7 @@
 #include "FEHUtility.h"
 #include "globals.h"
 #include "UIelement.h"
+#include "Ground.h"
 
 static std::unique_ptr<Dice> die;
 static std::unique_ptr<ExplosionRenderer> expRenderer;
@@ -40,12 +41,15 @@ static Menu howToPlayMenu;
 static Menu creditsMenu;
 static Menu gameMenu;
 static Menu *currentMenu = &mainMenu;
+static Ground ground;
 static bool wasTouching = false;
 static UIelement *pressedElement = nullptr; // element the current press started on
 constexpr float wallHalf = 50;
 constexpr float wallVisible = 10;
 constexpr float halfW = LCD_WIDTH / 2.0f;
 constexpr float halfH = LCD_HEIGHT / 2.0f;
+static const int DAMAGE_PER_PIP = 20;
+static const int BLAST_RADIUS = 20;
 
 
 int main() {
@@ -113,7 +117,8 @@ int main() {
     tick_collisions();
     tick_physics();
     tick_foreground();
-    if (currentMenu == &gameMenu) {
+    if (currentGameState == &gameplay) {
+      ground.draw();
       tick_dice();
     }
     tick_UI();
@@ -235,6 +240,7 @@ void tick_dice() {
     if (die->fuseFinished()) {
       die->explode(EXPLOSION_SIZE);
       expRenderer->create(EXPLOSION_SIZE, die->getPos());
+      ground.damage(die->getPos(), BLAST_RADIUS, die->getLastRoll() * DAMAGE_PER_PIP);
       die.reset();
     }
   }

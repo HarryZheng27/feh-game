@@ -41,6 +41,7 @@ renderer(*collider, loadFaces()) {
     renderer.setAnimating(false);
     renderer.setFramesPerAnimation(9);
     exploded = false;
+    lastRoll = -1;
 }
 
 Dice::~Dice() {
@@ -77,7 +78,8 @@ int Dice::roll() {
     int rInt = Random.RandInt() % 6;
     renderer.setAnimating(false);
     renderer.setFrame(rInt);
-    return faces[rInt].dots;
+    lastRoll = faces[rInt].dots;
+    return lastRoll;
 }
 
 bool Dice::atRest() {
@@ -114,4 +116,8 @@ bool Dice::fuseFinished() {
     }
     fuseTicks = -1;
     return true;
+}
+
+int Dice::getLastRoll() {
+    return lastRoll;
 }

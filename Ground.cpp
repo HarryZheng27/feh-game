@@ -1,0 +1,54 @@
+#include "Ground.h"
+#include "FEHLCD.h"
+#include <math.h>
+
+static const int GROUND_TOP = 120;
+static const int GROUND_WIDTH = LCD_WIDTH;
+static const int GROUND_HEIGHT = LCD_HEIGHT - GROUND_TOP;
+static const int START_HEALTH = 50;
+
+Ground::Ground() {
+    voxels.assign(GROUND_HEIGHT * GROUND_WIDTH, GroundVoxel{START_HEALTH});
+}
+
+bool Ground::isSolid(int x, int y) {
+    int index = (y - GROUND_TOP) * GROUND_WIDTH + x;
+    return voxels[index].health > 0;
+}
+
+void Ground::draw() {
+    LCD.SetFontColor(DIMGRAY);
+    for (int row = 0; row < GROUND_HEIGHT; row++) {
+        for (int col = 0; col < GROUND_WIDTH; col++) {
+            int index = row * GROUND_WIDTH + col;
+            GroundVoxel currentGV = voxels[index];
+            if (currentGV.health <= 0) {
+                
+            } else {
+                // these need changing if we have voxels with different health amounts
+                if (currentGV.health > 33) {
+                    LCD.SetFontColor(0x008000);
+                } else if (currentGV.health > 16) {
+                    LCD.SetFontColor(0xFFD700);
+                } else {
+                    LCD.SetFontColor(0xFF2C2C);
+                }
+                LCD.DrawPixel(col, row + GROUND_TOP);
+            }
+        }
+    }
+}
+
+void Ground::damage(Vector2d center, float radius, int amount) {
+    for (int row = 0; row < GROUND_HEIGHT; row++) {
+        for (int col = 0; col < GROUND_WIDTH; col++) {
+            int index = row * GROUND_WIDTH + col;
+            float dx = col - center.x;
+            float dy = (row + GROUND_TOP) - center.y;
+            float distance = pow(dx*dx + dy*dy, 0.5);
+            if (distance < radius) {
+                voxels[index].health -= amount * (1 - distance / radius);
+            }
+        }
+    }
+}
