@@ -9,6 +9,7 @@
 #include "FEHUtility.h"
 #include "UIelement.h"
 #include "globals.h"
+#include "Ground.h"
 
 static std::vector<std::unique_ptr<BoxRenderer>> renderers;
 static std::vector<std::unique_ptr<PhysicsObject>> physicsObjects;
@@ -40,6 +41,7 @@ static Menu howToPlayMenu;
 static Menu creditsMenu;
 static Menu gameMenu;
 static Menu *currentMenu = &mainMenu;
+static Ground ground;
 static bool wasTouching = false;
 static UIelement *pressedElement = nullptr; // element the current press started on
 constexpr float wallHalf = 50;
@@ -107,6 +109,7 @@ int main() {
     tick_physics();
     tick_foreground();
     if (currentMenu == &gameMenu) {
+      ground.draw();
       tick_dice();
     }
     tick_UI();
