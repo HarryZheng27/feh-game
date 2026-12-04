@@ -7,12 +7,10 @@
 
 #include "BoxRenderer.h"
 #include "FEHUtility.h"
-#include "UIelement.h"
 #include "globals.h"
+#include "UIelement.h"
 #include "Ground.h"
 
-static std::vector<std::unique_ptr<BoxRenderer>> renderers;
-static std::vector<std::unique_ptr<PhysicsObject>> physicsObjects;
 static std::unique_ptr<Dice> die;
 static std::unique_ptr<ExplosionRenderer> expRenderer;
 static const int FUSE_TICKS = 90;
@@ -21,6 +19,8 @@ struct Menu {
   std::vector<UIelement *> UIelements;
 };
 static void tick_dice();
+
+
 
 
 static void tick_foreground();
@@ -53,7 +53,8 @@ static const int BLAST_RADIUS = 20;
 
 
 int main() {
-
+  menus = {"menu", {}, {}, {}, {}};
+  currentGameState = &menus;
   // the physics object owns position/rotation, the collider copies them every tick
 
 
@@ -101,15 +102,22 @@ int main() {
   howToPlayMenu.UIelements.push_back(Instructions4);
   howToPlayMenu.UIelements.push_back(backButton);
 
+
+  gameplay.colliders.push_back(std::make_unique<RectangleCollider>(Vector2d(10, LCD_HEIGHT/2), Vector2d(LCD_WIDTH/5, LCD_HEIGHT/2), nullptr, 0, 0, 0));
+  gameplay.renderers.push_back(std::make_unique<BoxRenderer>(*gameplay.colliders.back(), SILVER));
+  gameplay.colliders.push_back(std::make_unique<RectangleCollider>(Vector2d(10, LCD_HEIGHT/2), Vector2d(LCD_WIDTH * (4/5.0f), LCD_HEIGHT/2), nullptr, 0, 0, 0));
+  gameplay.renderers.push_back(std::make_unique<BoxRenderer>(*gameplay.colliders.back(), SILVER));
+  gameplay.colliders.push_back(std::make_unique<RectangleCollider>(Vector2d(LCD_WIDTH/2, 100), Vector2d(LCD_WIDTH/2, LCD_HEIGHT + 80), nullptr, 0, 0, 0));
+  gameplay.renderers.push_back(std::make_unique<BoxRenderer>(*gameplay.colliders.back(), SILVER));
+
   expRenderer = std::make_unique<ExplosionRenderer>();
   backToMainMenu();
-
-  while (1) {
+  while (true) {
     LCD.Clear();
     tick_collisions();
     tick_physics();
     tick_foreground();
-    if (currentMenu == &gameMenu) {
+    if (currentGameState == &gameplay) {
       ground.draw();
       tick_dice();
     }
@@ -131,7 +139,7 @@ void tick_background() {
  * the middle layer, called after background but before particles
  */
 void tick_foreground() {
-  for (auto & renderer : renderers) {
+  for (const auto & renderer : currentGameState->renderers) {
     renderer->tick();
   }
 }
@@ -147,7 +155,7 @@ void tick_particles() {
  * tick physics
  */
 void tick_physics() {
-  for (auto & obj : physicsObjects) {
+  for (const auto & obj : currentGameState->physicsObjects) {
     obj->tick();
   }
 }
@@ -156,7 +164,7 @@ void tick_physics() {
  * should tick before everything pretty much
  */
 void tick_collisions() {
-  RectangleCollider::solveAllCollisions();
+  RectangleCollider::solveAllCollisions(currentGameState->colliders);
 }
 
 void tick_UI() {
@@ -201,6 +209,7 @@ void gotoStatsMenu() {
 
 void backToMainMenu() {
   currentMenu = &mainMenu;
+  currentGameState = &menus;
 }
 
 void gotocreditsMenu() {
@@ -208,15 +217,8 @@ void gotocreditsMenu() {
 }
 
 void gotogameMenu() {
-  collidersListGlobal.push_back(std::make_unique<RectangleCollider>(Vector2d(20, 20), Vector2d(LCD_WIDTH/2, LCD_HEIGHT/2), nullptr, 0, 0, 0));
-  std::vector<FEHImage> chestAnimation(10);
-  for (int i = 1; i <= 10; ++i) {
-    std::string fileName = "assets/Chests_0" + std::to_string(i) + ".png";
-    chestAnimation[i - 1].Open(fileName.c_str());
-  }
-  renderers.push_back(std::make_unique<BoxRenderer>(*(collidersListGlobal.back().get()), chestAnimation));
-  renderers.back()->setFramesPerAnimation(3);
   currentMenu = &gameMenu;
+  currentGameState = &gameplay;
 }
 
 void spawnBox() {

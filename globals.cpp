@@ -1,9 +1,11 @@
 //
-// Created by harry on 12/2/2026.
+// Created by harry on 12/4/2026.
 //
 
 #include "globals.h"
 
-#include <memory>
-
-std::vector<std::unique_ptr<RectangleCollider>> collidersListGlobal;
+GameState gameplay;
+GameState upgrade;
+GameState prestigeUpgrade;
+GameState menus;
+GameState *currentGameState;
