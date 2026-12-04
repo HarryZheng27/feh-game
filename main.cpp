@@ -33,7 +33,7 @@ static void gotoStatsMenu();
 static void gotoInstructionsMenu();
 static void gotocreditsMenu();
 static void gotogameMenu();
-static void spawnBox();
+static void spawnDie(float x);
 static void startRun();
 static void gotoShopMenu();
 static void refreshShop();
@@ -80,6 +80,9 @@ static const int DAMAGE_PER_PIP = 20;
 static const int BLAST_RADIUS = 20;
 static const int VOXELS_PER_COIN = 10;
 static const int RUN_END_TICKS = 100;
+static const float DROP_Y = 50;
+static const float DROP_MIN_X = 81;
+static const float DROP_MAX_X = 239;
 static int leftoverVoxels = 0;
 static int diceLeft = 0;
 static int runEndTimer = 0;
@@ -137,10 +140,8 @@ int main() {
   creditsMenu.UIelements.push_back(titleCredits);
   creditsMenu.UIelements.push_back(backButton);
 
-  UIelement *spawnButton = new UIelement(BLACK, WHITE, "Spawn", LCD_WIDTH - 40 ,  15, 80, 30, spawnBox);
   diceLabel = new UIelement(BLACK, WHITE, "", LCD_WIDTH / 2, 15, 130, 30, nullptr);
   gameMenu.UIelements.push_back(backButton);
-  gameMenu.UIelements.push_back(spawnButton);
   gameMenu.UIelements.push_back(diceLabel);
 
   UIelement *titleInstructions = new UIelement(BLACK, WHITE, "How to Play", LCD_WIDTH / 2, LCD_HEIGHT * 2.5 / 12, 220, 30, nullptr);
@@ -278,6 +279,8 @@ void tick_UI() {
     if (released->contains(touchX, touchY)) {
       released->click(); // may change currentMenu, so do this last
     }
+  } else if (!touching && wasTouching && currentMenu == &gameMenu) {
+    spawnDie(touchX);
   }
   wasTouching = touching;
 }
@@ -384,14 +387,14 @@ void gotoShopMenu() {
   currentMenu = &shopMenu;
 }
 
-void spawnBox() {
-  if (die || diceLeft <= 0) {
+void spawnDie(float x) {
+  if (die || diceLeft <= 0 || x < DROP_MIN_X || x > DROP_MAX_X) {
     return;
   }
   diceLeft--;
   refreshDiceLabel();
-  die = std::make_unique<Dice>(150, 50, runUpgrades);
-  die->launch(Vector2d(Random.RandInt() / 10000, 0));
+  die = std::make_unique<Dice>(x, DROP_Y, runUpgrades);
+  die->launch(Vector2d(0, 0));
 }
 
 void refreshDiceLabel() {
