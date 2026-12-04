@@ -9,7 +9,8 @@ struct GroundVoxel {
 class Ground {
     public:
         Ground();
-        void damage(Vector2d center, float radius, int amount);
+        // returns number of voxels destroyed
+        int damage(Vector2d center, float radius, int amount);
         bool isSolid(int x, int y);
         void draw();
     private:

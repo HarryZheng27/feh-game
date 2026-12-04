@@ -39,16 +39,22 @@ void Ground::draw() {
     }
 }
 
-void Ground::damage(Vector2d center, float radius, int amount) {
+int Ground::damage(Vector2d center, float radius, int amount) {
+    int voxelsDestroyed = 0;
     for (int row = 0; row < GROUND_HEIGHT; row++) {
         for (int col = 0; col < GROUND_WIDTH; col++) {
             int index = row * GROUND_WIDTH + col;
             float dx = col - center.x;
             float dy = (row + GROUND_TOP) - center.y;
             float distance = pow(dx*dx + dy*dy, 0.5);
+            bool wasSolid = voxels[index].health > 0;
             if (distance < radius) {
                 voxels[index].health -= amount * (1 - distance / radius);
+                if (wasSolid && voxels[index].health <= 0) {
+                    voxelsDestroyed++;
+                }
             }
         }
     }
+    return voxelsDestroyed;
 }

@@ -39,6 +39,7 @@ public:
     void SetPressed(bool pressed);
     void SetCallBack(const std::function<void()>& callback);
     void SetRendering(bool rendering);
+    void SetText(const std::string& text);
 };
 
 
