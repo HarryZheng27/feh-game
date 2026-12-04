@@ -15,21 +15,30 @@ enum class RendererType {
     COLLIDER_WITH_ANIMATION
 
 };
+
+struct RenderedFeature {
+    FEHImage sprite;
+    Vector2d offset;
+};
+
 class BoxRenderer {
 public:
     BoxRenderer(const RectangleCollider &collider);
     BoxRenderer(const RectangleCollider &collider, unsigned int color);
     BoxRenderer(const RectangleCollider &collider, FEHImage sprite);
-    BoxRenderer(const RectangleCollider &collider, const std::vector<FEHImage> &sprites);
+    BoxRenderer(const RectangleCollider &collider, std::vector<FEHImage> sprites);
+    BoxRenderer(const RectangleCollider &collider, unsigned int color, const std::vector<RenderedFeature> &features);
     void tick();
+    void renderFeatures() const;
+    void setFramesPerAnimation(int framesPerAnimation);
     void setFrame(int index);
     void setAnimating(bool on);
 private:
     /**
      * fills a rectangle, trimmed to the part that's on screen
      */
-    void drawRectangle();
-
+    void drawRectangle() const;
+    std::vector<RenderedFeature> features;
     const RectangleCollider *collider; // pointer so the renderer follows the real (ticked) collider
     FEHImage sprite;
     std::vector<FEHImage> sprites;
@@ -37,8 +46,8 @@ private:
     RendererType renderType;
     int animationCount = 0;
     bool animating = true;
-    int frameDelay = 10;
-    int delayCount = 0;
+    int framesPerAnimation = 1;
+    int frameCount = 0;
 };
 
 

@@ -21,11 +21,15 @@ BoxRenderer::BoxRenderer(const RectangleCollider &collider, const unsigned int c
     renderType = RendererType::COLLIDER_COLORED;
 }
 
-BoxRenderer::BoxRenderer(const RectangleCollider &collider, const std::vector<FEHImage> &sprites) : collider(&collider), sprites((sprites)){
+BoxRenderer::BoxRenderer(const RectangleCollider &collider, std::vector<FEHImage> sprites) : collider(&collider), sprites((sprites)){
     renderType = RendererType::COLLIDER_WITH_ANIMATION;
 }
 
-void BoxRenderer::drawRectangle() {
+BoxRenderer::BoxRenderer(const RectangleCollider &collider, unsigned int color, const std::vector<RenderedFeature> &features) : features(features), collider(&collider), color(color) {
+    renderType = RendererType::COLLIDER_COLORED;
+}
+
+void BoxRenderer::drawRectangle() const {
     const std::array<Vector2d, 4> points = collider->getPoints();
     // find max and min y coords of current rectangle
     float top = points[0].y, bottom = points[0].y;
@@ -61,6 +65,16 @@ void BoxRenderer::drawRectangle() {
     }
 }
 
+void BoxRenderer::renderFeatures() const {
+    if (features.empty()) {
+        return;
+    }
+    for (RenderedFeature feature : features) {
+        const Vector2d position = feature.offset.rotate(collider->getRotation());
+        feature.sprite.Draw(static_cast<int>(position.x), static_cast<int>(position.y));
+    }
+}
+
 void BoxRenderer::tick() {
     // sprites are drawn from the top-left corner, collider pos is the center and size is half-extents
     const Vector2d pos = collider->getPos();
@@ -76,17 +90,18 @@ void BoxRenderer::tick() {
         case RendererType::COLLIDER_COLORED:
             LCD.SetFontColor(color);
             drawRectangle();
+            renderFeatures();
             break;
         case RendererType::COLLIDER_WITH_SPRITE:
             sprite.Draw(left, top);
             break;
         case RendererType::COLLIDER_WITH_ANIMATION:
             sprites[animationCount].Draw(left, top);
-            if (animating && ++delayCount >= frameDelay) {
-                delayCount = 0;
+            if (animating && ++frameCount > framesPerAnimation) {
                 if (++animationCount >= sprites.size()) {
                     animationCount = 0;
                 }
+                frameCount = 0;
             }
             break;
     }
@@ -94,9 +109,13 @@ void BoxRenderer::tick() {
 
 void BoxRenderer::setFrame(int index) {
     animationCount = index;
-    delayCount = 0;
+    frameCount = 0;
 }
 
 void BoxRenderer::setAnimating(bool on) {
     animating = on;
+}
+
+void BoxRenderer::setFramesPerAnimation(int framesPerAnimation) {
+    this->framesPerAnimation = framesPerAnimation;
 }

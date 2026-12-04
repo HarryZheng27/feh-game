@@ -39,6 +39,7 @@ renderer(*collider, loadFaces()) {
         faces[i].dots = i + 1;
     }
     renderer.setAnimating(false);
+    renderer.setFramesPerAnimation(9);
     exploded = false;
 }
 

@@ -41,6 +41,7 @@ static Menu creditsMenu;
 static Menu gameMenu;
 static Menu *currentMenu = &mainMenu;
 static bool wasTouching = false;
+static UIelement *pressedElement = nullptr; // element the current press started on
 constexpr float wallHalf = 50;
 constexpr float wallVisible = 10;
 constexpr float halfW = LCD_WIDTH / 2.0f;
@@ -155,23 +156,39 @@ void tick_collisions() {
 }
 
 void tick_UI() {
+  int touchX, touchY;
+  const bool touching = LCD.Touch(&touchX, &touchY, false); // needs to be false, otherwise we double draw frames
+
+  if (touching && !wasTouching) {
+    // when pressed store which button was pressed
+    pressedElement = nullptr;
+    for (UIelement *obj : currentMenu->UIelements) {
+      if (obj->isClickable() && obj->contains(touchX, touchY)) {
+        pressedElement = obj;
+        break;
+      }
+    }
+  }
+
+  // show pressed state only while held AND still over the button
+  if (pressedElement) {
+    pressedElement->SetPressed(touching && pressedElement->contains(touchX, touchY));
+  }
+
   for (UIelement *obj : currentMenu->UIelements) {
     obj->render();
   }
 
-  int touchX, touchY;
-  const bool touching = LCD.Touch(&touchX, &touchY, false); // needs to be false, otherwise we double draw frames
-  const bool justPressed = touching && !wasTouching; // debounce time of one frame/tick
-  wasTouching = touching;
-  if (!justPressed) {
-    return;
-  }
-
-  for (UIelement *obj : currentMenu->UIelements) {
-    if (obj->handleClick(touchX, touchY)) {
-      break;
+  if (!touching && wasTouching && pressedElement) {
+    // released: fire only if released on the same button the press began on
+    UIelement *released = pressedElement;
+    pressedElement = nullptr;
+    released->SetPressed(false);
+    if (released->contains(touchX, touchY)) {
+      released->click(); // may change currentMenu, so do this last
     }
   }
+  wasTouching = touching;
 }
 
 void gotoStatsMenu() {
@@ -187,22 +204,15 @@ void gotocreditsMenu() {
 }
 
 void gotogameMenu() {
-  std::cout << "clicked" << std::endl;
-
-  static bool wallsCreated = false;
-  if (!wallsCreated) {
-    wallsCreated = true;
-    collidersListGlobal.push_back(std::make_unique<RectangleCollider>(Vector2d(halfW + 2 * wallHalf, wallHalf), Vector2d(halfW, LCD_HEIGHT - wallVisible + wallHalf), 0, 0, 0));
-    renderers.push_back(std::make_unique<BoxRenderer>(*collidersListGlobal.back(), GRAY));
-    collidersListGlobal.push_back(std::make_unique<RectangleCollider>(Vector2d(halfW + 2 * wallHalf, wallHalf), Vector2d(halfW, wallVisible - wallHalf), 0, 0, 0));
-    renderers.push_back(std::make_unique<BoxRenderer>(*collidersListGlobal.back(), GRAY));
-    collidersListGlobal.push_back(std::make_unique<RectangleCollider>(Vector2d(wallHalf, halfH + 2 * wallHalf), Vector2d(wallVisible - wallHalf, halfH), 0, 0, 0));
-    renderers.push_back(std::make_unique<BoxRenderer>(*collidersListGlobal.back(), GRAY));
-    collidersListGlobal.push_back(std::make_unique<RectangleCollider>(Vector2d(wallHalf, halfH + 2 * wallHalf), Vector2d(LCD_WIDTH - wallVisible + wallHalf, halfH), 0, 0, 0));
-    renderers.push_back(std::make_unique<BoxRenderer>(*collidersListGlobal.back(), GRAY));
+  collidersListGlobal.push_back(std::make_unique<RectangleCollider>(Vector2d(20, 20), Vector2d(LCD_WIDTH/2, LCD_HEIGHT/2), nullptr, 0, 0, 0));
+  std::vector<FEHImage> chestAnimation(10);
+  for (int i = 1; i <= 10; ++i) {
+    std::string fileName = "assets/Chests_0" + std::to_string(i) + ".png";
+    chestAnimation[i - 1].Open(fileName.c_str());
   }
+  renderers.push_back(std::make_unique<BoxRenderer>(*(collidersListGlobal.back().get()), chestAnimation));
+  renderers.back()->setFramesPerAnimation(3);
   currentMenu = &gameMenu;
-
 }
 
 void spawnBox() {

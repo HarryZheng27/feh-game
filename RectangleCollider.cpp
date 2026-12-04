@@ -288,3 +288,7 @@ Vector2d RectangleCollider::getPos() const {
 Vector2d RectangleCollider::getSize() const {
     return size;
 }
+
+float RectangleCollider::getRotation() const {
+    return rotation;
+}
