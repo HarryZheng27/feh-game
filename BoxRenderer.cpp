@@ -97,7 +97,7 @@ void BoxRenderer::tick() {
             break;
         case RendererType::COLLIDER_WITH_ANIMATION:
             sprites[animationCount].Draw(left, top);
-            if (++frameCount > framesPerAnimation) {
+            if (animating && ++frameCount > framesPerAnimation) {
                 if (++animationCount >= sprites.size()) {
                     animationCount = 0;
                 }
@@ -105,6 +105,15 @@ void BoxRenderer::tick() {
             }
             break;
     }
+}
+
+void BoxRenderer::setFrame(int index) {
+    animationCount = index;
+    frameCount = 0;
+}
+
+void BoxRenderer::setAnimating(bool on) {
+    animating = on;
 }
 
 void BoxRenderer::setFramesPerAnimation(int framesPerAnimation) {

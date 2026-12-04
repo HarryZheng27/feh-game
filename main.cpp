@@ -2,15 +2,21 @@
 #include <FEHRandom.h>
 #include <memory>
 #include <RectangleCollider.h>
+#include <Dice.h>
+#include <ExplosionRenderer.h>
 
 #include "BoxRenderer.h"
 #include "FEHUtility.h"
 #include "UIelement.h"
 
-
+static std::unique_ptr<Dice> die;
+static std::unique_ptr<ExplosionRenderer> expRenderer;
+static const int FUSE_TICKS = 90;
+static const int EXPLOSION_SIZE = 32;
 struct Menu {
   std::vector<UIelement *> UIelements;
 };
+static void tick_dice();
 
 struct GameState {
   std::string name;
@@ -108,13 +114,16 @@ int main() {
   gameplay.colliders.push_back(std::make_unique<RectangleCollider>(Vector2d(LCD_WIDTH/2, 100), Vector2d(LCD_WIDTH/2, LCD_HEIGHT + 80), nullptr, 0, 0, 0));
   gameplay.renderers.push_back(std::make_unique<BoxRenderer>(*gameplay.colliders.back(), SILVER));
 
-
+  expRenderer = std::make_unique<ExplosionRenderer>();
   backToMainMenu();
   while (true) {
     LCD.Clear();
     tick_collisions();
     tick_physics();
     tick_foreground();
+    if (currentMenu == &gameMenu) {
+      tick_dice();
+    }
     tick_UI();
     LCD.Update();
     Sleep(10);
@@ -216,9 +225,26 @@ void gotogameMenu() {
 }
 
 void spawnBox() {
-
+  die = std::make_unique<Dice>(150, 50);  // replaces any die already out
+  die->launch(Vector2d(3, 0));
 }
 
 void gotoInstructionsMenu() {
   currentMenu = &howToPlayMenu;
+}
+
+void tick_dice() {
+  if (die) {
+    die->tick();
+    if (die->atRest()) {
+      die->roll();
+      die->lightFuse(FUSE_TICKS);
+    }
+    if (die->fuseFinished()) {
+      die->explode(EXPLOSION_SIZE);
+      expRenderer->create(EXPLOSION_SIZE, die->getPos());
+      die.reset();
+    }
+  }
+  expRenderer->tick();
 }
