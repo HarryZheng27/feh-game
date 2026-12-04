@@ -7,6 +7,7 @@
 
 #include "BoxRenderer.h"
 #include "FEHUtility.h"
+#include "globals.h"
 #include "UIelement.h"
 
 static std::unique_ptr<Dice> die;
@@ -18,13 +19,7 @@ struct Menu {
 };
 static void tick_dice();
 
-struct GameState {
-  std::string name;
-  std::vector<std::unique_ptr<BoxRenderer>> renderers;
-  std::vector<std::unique_ptr<PhysicsObject>> physicsObjects;
-  std::vector<std::unique_ptr<UIelement>> UIelements;
-  std::vector<std::unique_ptr<RectangleCollider>> colliders;
-};
+
 
 
 static void tick_foreground();
@@ -51,14 +46,11 @@ constexpr float wallHalf = 50;
 constexpr float wallVisible = 10;
 constexpr float halfW = LCD_WIDTH / 2.0f;
 constexpr float halfH = LCD_HEIGHT / 2.0f;
-static GameState gameplay;
-static GameState upgrade;
-static GameState prestigeUpgrade;
-static GameState menus = {"menu", {}, {}, {}, {}};
-static GameState *currentGameState = &menus;
+
 
 int main() {
-
+  menus = {"menu", {}, {}, {}, {}};
+  currentGameState = &menus;
   // the physics object owns position/rotation, the collider copies them every tick
 
 

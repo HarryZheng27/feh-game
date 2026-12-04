@@ -5,8 +5,8 @@
 #include "globals.h"
 
 static const float HALF_SIZE = 7.0;
-static const float RESTITUTION = 0.7;
-static const float FRICTION = 0.1;
+static const float RESTITUTION = 0.4;
+static const float FRICTION = 0.4;
 
 static FEHImage loadSprite(char path[]) {
     FEHImage img;
@@ -26,9 +26,9 @@ static std::vector<FEHImage> loadFaces() {
 }
 
 static RectangleCollider *addCollider(float x, float y, PhysicsObject *physics) {
-    collidersListGlobal.push_back(std::make_unique<RectangleCollider>(
+    gameplay.colliders.push_back(std::make_unique<RectangleCollider>(
         Vector2d(HALF_SIZE, HALF_SIZE), Vector2d(x, y), physics, RESTITUTION, FRICTION, 0));
-    return collidersListGlobal.back().get();
+    return gameplay.colliders.back().get();
 }
 
 Dice::Dice(float x, float y) 
@@ -44,9 +44,9 @@ renderer(*collider, loadFaces()) {
 }
 
 Dice::~Dice() {
-    for (int i = 0; i < collidersListGlobal.size(); i++) {
-        if (collidersListGlobal[i].get() == collider) {   
-            collidersListGlobal.erase(collidersListGlobal.begin() + i);
+    for (int i = 0; i < gameplay.colliders.size(); i++) {
+        if (gameplay.colliders[i].get() == collider) {
+            gameplay.colliders.erase(gameplay.colliders.begin() + i);
             break;                                        
         }
     }
