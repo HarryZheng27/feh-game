@@ -5,8 +5,6 @@
 #include <limits>
 #include <utility>
 
-#include "globals.h"
-
 
 RectangleCollider::RectangleCollider(Vector2d size, Vector2d pos, PhysicsObject *physics_object, float bounciness, float friction, float rotation)
     : size(size), pos(pos), rotation(rotation), physicsObject(physics_object), bounciness(bounciness), friction(friction) {
@@ -98,8 +96,8 @@ static void applyClampedImpulse(PhysicsObject *first, PhysicsObject *second, con
     second->applyImpulse(impulse.inverse(), secondOffset);
 }
 
-void RectangleCollider::solveAllCollisions() {
-    for (auto &collider : collidersListGlobal) {
+void RectangleCollider::solveAllCollisions(const std::vector<std::unique_ptr<RectangleCollider>> &colliders) {
+    for (auto &collider : colliders) {
         collider->syncFromPhysics();
     }
 
@@ -107,10 +105,10 @@ void RectangleCollider::solveAllCollisions() {
     constexpr float restThreshold = GRAVITY_CONSTANT * 6;
     std::vector<std::vector<Contact>> contactsPerPair;
     std::vector<std::pair<RectangleCollider *, RectangleCollider *>> collidingPairs;
-    for (int firstIndex = 0; firstIndex < collidersListGlobal.size(); ++firstIndex) {
-        for (int secondIndex = firstIndex + 1; secondIndex < collidersListGlobal.size(); ++secondIndex) {
-            RectangleCollider *first = collidersListGlobal[firstIndex].get();
-            RectangleCollider *second = collidersListGlobal[secondIndex].get();
+    for (int firstIndex = 0; firstIndex < colliders.size(); ++firstIndex) {
+        for (int secondIndex = firstIndex + 1; secondIndex < colliders.size(); ++secondIndex) {
+            RectangleCollider *first = colliders[firstIndex].get();
+            RectangleCollider *second = colliders[secondIndex].get();
 
             // two things that can't move never need to collide
             if (!first->physicsObject->isDynamic() && !second->physicsObject->isDynamic()) {
@@ -171,7 +169,7 @@ void RectangleCollider::solveAllCollisions() {
     }
 
     // sync at the end because wikipedia said so
-    for (auto &collider : collidersListGlobal) {
+    for (auto &collider : colliders) {
         collider->syncFromPhysics();
     }
 }
