@@ -12,6 +12,7 @@
 #include "UIelement.h"
 #include "Ground.h"
 #include "PermanentPlayerUpgrades.h"
+#include "PlayerUpgrades.h"
 
 static std::unique_ptr<Dice> die;
 static std::unique_ptr<ExplosionRenderer> expRenderer;
@@ -53,6 +54,21 @@ static Menu howToPlayMenu;
 static Menu creditsMenu;
 static Menu gameMenu;
 static Menu *currentMenu = &mainMenu;
+static Menu chestMenu;
+static Menu netMenu;
+static UIelement *thirdButton;
+static FEHImage pipImages[MAX_PIPS];
+static const int EXTRA_DICE = 3;
+static const int BIG_EXTRA_DICE = 5;
+static const int FACE_X[6] = {160, 128, 192, 160, 160, 160};
+static const int FACE_Y[6] = {60, 92, 92, 92, 124, 156};
+static void offerUpgrade();
+static void resumeRun();
+static void chooseExtraDice();
+static void choosePipUp();
+static void chooseThird();
+static void pickFace(int face);
+static void drawNetPips();
 static Ground ground;
 static bool wasTouching = false;
 static UIelement *pressedElement = nullptr; // element the current press started on
@@ -68,6 +84,7 @@ static int leftoverVoxels = 0;
 static int diceLeft = 0;
 static int runEndTimer = 0;
 PermanentPlayerUpgrades playerStats = {0, 0, 0, 0};
+static PlayerUpgrades runUpgrades;
 
 
 int main() {
@@ -148,16 +165,42 @@ int main() {
 
   expRenderer = std::make_unique<ExplosionRenderer>();
   backToMainMenu();
+
+  for (int i = 0; i < MAX_PIPS; i++) {
+    std::string path = "DicePipsPNG/pip" + std::to_string(i + 1) + ".png";
+    pipImages[i].Open(path.c_str());
+  }
+
+  chestMenu.UIelements.push_back(new UIelement(BLACK, WHITE, "Chest!", LCD_WIDTH / 2, 30, 150, 30, nullptr));
+  chestMenu.UIelements.push_back(new UIelement(BLACK, WHITE, "+3 Dice", LCD_WIDTH / 2, 80, 260, 30, chooseExtraDice));
+  chestMenu.UIelements.push_back(new UIelement(BLACK, WHITE, "Pip Up", LCD_WIDTH / 2, 125, 260, 30, choosePipUp));
+  thirdButton = new UIelement(BLACK, WHITE, "", LCD_WIDTH / 2, 170, 260, 30, chooseThird);
+  chestMenu.UIelements.push_back(thirdButton);
+  netMenu.UIelements.push_back(new UIelement(BLACK, WHITE, "Pick a face", LCD_WIDTH / 2, 20, 160, 30, nullptr));
+  for (int i = 0; i < 6; i++) {
+    netMenu.UIelements.push_back(new UIelement(BLACK, WHITE, "", FACE_X[i], FACE_Y[i], 32, 32, [i] {pickFace(i);}));
+  }
+  gameMenu.UIelements.push_back(new UIelement(BLACK, WHITE, "Chest", LCD_WIDTH - 40, 50, 80, 30, offerUpgrade));
+
+  bool frozen;
   while (true) {
     LCD.Clear();
-    tick_collisions();
-    tick_physics();
+    frozen = (currentMenu == &chestMenu || currentMenu == &netMenu);
+    if (!frozen) {
+      tick_collisions();
+      tick_physics();
+    }
     tick_foreground();
     if (currentGameState == &gameplay) {
       ground.draw();
-      tick_dice();
+      if (!frozen) {
+        tick_dice();
+      }
     }
     tick_UI();
+    if (currentMenu == &netMenu) {
+      drawNetPips();
+    }
     LCD.Update();
     Sleep(10);
   }
@@ -271,7 +314,11 @@ void tick_dice() {
     if (die->fuseFinished()) {
       die->explode(EXPLOSION_SIZE);
       expRenderer->create(EXPLOSION_SIZE, die->getPos());
-      int vDestroyed = ground.damage(die->getPos(), playerStats.blastRadius(), die->getLastRoll() * playerStats.damagePerPip());
+      int damage = die->getLastRoll() * playerStats.damagePerPip();
+      if (runUpgrades.luckyThrees && die->getLastRoll() == 3) {
+        damage *= 2;
+      }
+      int vDestroyed = ground.damage(die->getPos(), playerStats.blastRadius(), damage);
       leftoverVoxels += vDestroyed;
       playerStats.coins += leftoverVoxels / VOXELS_PER_COIN;
       leftoverVoxels %= VOXELS_PER_COIN;
@@ -295,6 +342,7 @@ void startRun() {
   diceLeft = playerStats.starterDicePerRun();
   leftoverVoxels = 0;
   runEndTimer = 0;
+  runUpgrades = PlayerUpgrades();
   refreshDiceLabel();
   gotogameMenu();
 }
@@ -342,10 +390,51 @@ void spawnBox() {
   }
   diceLeft--;
   refreshDiceLabel();
-  die = std::make_unique<Dice>(150, 50);
+  die = std::make_unique<Dice>(150, 50, runUpgrades);
   die->launch(Vector2d(Random.RandInt() / 10000, 0));
 }
 
 void refreshDiceLabel() {
   diceLabel->SetText("Dice: " + std::to_string(diceLeft));
+}
+
+void offerUpgrade() {
+  thirdButton->SetText(runUpgrades.luckyThrees ? "+5 Dice" : "Lucky 3's: 2x damage");
+  currentMenu = &chestMenu;
+}
+
+void resumeRun() {
+  runEndTimer = 0;
+  refreshDiceLabel();
+  currentMenu = &gameMenu;
+}
+
+void chooseExtraDice() {
+  diceLeft += EXTRA_DICE;
+  resumeRun();
+}
+
+void choosePipUp() {
+  currentMenu = &netMenu;
+}
+
+void chooseThird() {
+  if (runUpgrades.luckyThrees) {
+    diceLeft += BIG_EXTRA_DICE;
+  } else {
+    runUpgrades.luckyThrees = true;
+  }
+  resumeRun();
+}
+
+void pickFace(int face) {
+  if (runUpgrades.pipUp(face)) {
+    resumeRun();
+  }
+}
+
+void drawNetPips() {
+  for (int i = 0; i < 6; i++) {
+    pipImages[runUpgrades.faceValues[i] - 1].Draw(FACE_X[i] - 7, FACE_Y[i] - 7);
+  }
 }
