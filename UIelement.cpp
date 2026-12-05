@@ -78,3 +78,7 @@ bool UIelement::handleClick(const int clickX, const int clickY) const {
     }
     return false;
 }
+
+void UIelement::SetText(const std::string& text) {
+    this->text = text;
+}

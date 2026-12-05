@@ -3,25 +3,24 @@
 #include "FEHRandom.h"
 #include "FEHImages.h"
 #include "globals.h"
+#include <string>
 
 static const float HALF_SIZE = 7.0;
 static const float RESTITUTION = 0.4;
 static const float FRICTION = 0.4;
 
-static FEHImage loadSprite(char path[]) {
+static FEHImage loadSprite(const char *path) {
     FEHImage img;
     img.Open(path);
     return img;
 }
 
-static std::vector<FEHImage> loadFaces() {
+static std::vector<FEHImage> loadFaces(const PlayerUpgrades &upgrades) {
     std::vector<FEHImage> images;
-    images.push_back(loadSprite("DicePipsPNG/pip1.png"));
-    images.push_back(loadSprite("DicePipsPNG/pip2.png"));
-    images.push_back(loadSprite("DicePipsPNG/pip3.png"));
-    images.push_back(loadSprite("DicePipsPNG/pip4.png"));
-    images.push_back(loadSprite("DicePipsPNG/pip5.png"));
-    images.push_back(loadSprite("DicePipsPNG/pip6.png"));
+    for (int i = 0; i < 6; i++) {
+        std::string path = "DicePipsPNG/pip" + std::to_string(upgrades.faceValues[i]) + ".png";
+        images.push_back(loadSprite(path.c_str()));
+    }
     return images;
 }
 
@@ -31,12 +30,12 @@ static RectangleCollider *addCollider(float x, float y, PhysicsObject *physics) 
     return gameplay.colliders.back().get();
 }
 
-Dice::Dice(float x, float y) 
+Dice::Dice(float x, float y, const PlayerUpgrades &upgrades) 
 : physics(x, y, 1, true), 
 collider(addCollider(x, y, &physics)), 
-renderer(*collider, loadFaces()) {
+renderer(*collider, loadFaces(upgrades)) {
     for (int i = 0; i < 6; i++) {
-        faces[i].dots = i + 1;
+        faces[i].dots = upgrades.faceValues[i];
     }
     renderer.setAnimating(false);
     renderer.setFramesPerAnimation(9);
