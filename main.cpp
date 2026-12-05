@@ -5,6 +5,7 @@
 #include <Dice.h>
 #include <ExplosionRenderer.h>
 #include <string>
+#include <vector>
 
 #include "BoxRenderer.h"
 #include "FEHUtility.h"
@@ -13,6 +14,7 @@
 #include "Ground.h"
 #include "PermanentPlayerUpgrades.h"
 #include "PlayerUpgrades.h"
+#include "Chest.h"
 
 static std::unique_ptr<Dice> die;
 static std::unique_ptr<ExplosionRenderer> expRenderer;
@@ -41,6 +43,7 @@ static void buyDamage();
 static void buyRadius();
 static void buyDice();
 static void refreshDiceLabel();
+static void spawnChests();
 static UIelement *coinsLabel;
 static UIelement *damageButton;
 static UIelement *radiusButton;
@@ -88,6 +91,10 @@ static int diceLeft = 0;
 static int runEndTimer = 0;
 PermanentPlayerUpgrades playerStats = {0, 0, 0, 0};
 static PlayerUpgrades runUpgrades;
+static const int CHEST_TOP = GROUND_TOP + GROUND_HEIGHT - CHEST_HEIGHT;
+static int pendingChests = 0;
+static FEHImage chestImage;
+static std::vector<Chest> chests;
 
 
 int main() {
@@ -181,9 +188,9 @@ int main() {
   for (int i = 0; i < 6; i++) {
     netMenu.UIelements.push_back(new UIelement(BLACK, WHITE, "", FACE_X[i], FACE_Y[i], 32, 32, [i] {pickFace(i);}));
   }
-  gameMenu.UIelements.push_back(new UIelement(BLACK, WHITE, "Chest", LCD_WIDTH - 40, 50, 80, 30, offerUpgrade));
 
   bool frozen;
+  chestImage.Open("assets/Chests_01.png");
   while (true) {
     LCD.Clear();
     frozen = (currentMenu == &chestMenu || currentMenu == &netMenu);
@@ -193,6 +200,9 @@ int main() {
     }
     tick_foreground();
     if (currentGameState == &gameplay) {
+      for (Chest &chest : chests) {
+        chest.draw(chestImage);
+      }
       ground.draw();
       if (!frozen) {
         tick_dice();
@@ -327,6 +337,15 @@ void tick_dice() {
       leftoverVoxels %= VOXELS_PER_COIN;
       std::cout << "Coins: " << playerStats.coins << std::endl;
       die.reset();
+      for (Chest &chest : chests) {
+        if (chest.tryOpen(ground)) {
+          pendingChests++;
+        }
+      }
+      if (pendingChests > 0) {
+        pendingChests--;
+        offerUpgrade();
+      }
     }
   }
   expRenderer->tick();
@@ -346,6 +365,8 @@ void startRun() {
   leftoverVoxels = 0;
   runEndTimer = 0;
   runUpgrades = PlayerUpgrades();
+  spawnChests();
+  pendingChests = 0;
   refreshDiceLabel();
   gotogameMenu();
 }
@@ -407,6 +428,11 @@ void offerUpgrade() {
 }
 
 void resumeRun() {
+  if (pendingChests > 0) {
+    pendingChests--;
+    offerUpgrade();
+    return;
+  }
   runEndTimer = 0;
   refreshDiceLabel();
   currentMenu = &gameMenu;
@@ -439,5 +465,14 @@ void pickFace(int face) {
 void drawNetPips() {
   for (int i = 0; i < 6; i++) {
     pipImages[runUpgrades.faceValues[i] - 1].Draw(FACE_X[i] - 7, FACE_Y[i] - 7);
+  }
+}
+
+void spawnChests() {
+  chests.clear();
+  int half = GROUND_WIDTH / 2;
+  for (int i = 0; i < 2; i++) {
+    int left = GROUND_LEFT + (i * half) + Random.RandInt() % (half - CHEST_WIDTH);
+    chests.push_back(Chest(left, CHEST_TOP));
   }
 }

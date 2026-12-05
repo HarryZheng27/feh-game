@@ -2,9 +2,6 @@
 #include "FEHLCD.h"
 #include <math.h>
 
-static const int GROUND_TOP = 120;
-static const int GROUND_WIDTH = LCD_WIDTH;
-static const int GROUND_HEIGHT = LCD_HEIGHT - GROUND_TOP;
 static const int START_HEALTH = 50;
 
 Ground::Ground() {
@@ -12,7 +9,12 @@ Ground::Ground() {
 }
 
 bool Ground::isSolid(int x, int y) {
-    int index = (y - GROUND_TOP) * GROUND_WIDTH + x;
+    int col = x - GROUND_LEFT;
+    int row = y - GROUND_TOP;
+    int index = row * GROUND_WIDTH + col;
+    if (col < 0 || col >= GROUND_WIDTH || row < 0 || row >= GROUND_HEIGHT) {
+        return false;
+    }
     return voxels[index].health > 0;
 }
 
@@ -33,7 +35,7 @@ void Ground::draw() {
                 } else {
                     LCD.SetFontColor(0xFF2C2C);
                 }
-                LCD.DrawPixel(col, row + GROUND_TOP);
+                LCD.DrawPixel(col + GROUND_LEFT, row + GROUND_TOP);
             }
         }
     }
@@ -44,7 +46,7 @@ int Ground::damage(Vector2d center, float radius, int amount) {
     for (int row = 0; row < GROUND_HEIGHT; row++) {
         for (int col = 0; col < GROUND_WIDTH; col++) {
             int index = row * GROUND_WIDTH + col;
-            float dx = col - center.x;
+            float dx = col + GROUND_LEFT - center.x;
             float dy = (row + GROUND_TOP) - center.y;
             float distance = pow(dx*dx + dy*dy, 0.5);
             bool wasSolid = voxels[index].health > 0;
