@@ -2,6 +2,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <algorithm>
 
 #include "FEHRandom.h"
 #include "FEHLCD.h"
@@ -77,6 +78,7 @@ static PlayerUpgrades runUpgrades;
 
 static FEHImage chestImage;
 static FEHImage pipImages[MAX_PIPS];
+static UIelement *thirdButton;
 
 // methods
 // main loop
@@ -115,7 +117,7 @@ static void chooseExtraDice();
 static void choosePipUp();
 static void chooseThird();
 static void pickFace(int face);
-static void drawFacesPips();
+static void drawFacePips();
 
 // build menus
 static void buildMainMenu() {
@@ -230,8 +232,6 @@ static void buildWalls() {
   gameplay.renderers.push_back(std::make_unique<BoxRenderer>(*gameplay.colliders.back(), SILVER));
 }
 
-static UIelement *thirdButton;
-
 // unused
 constexpr float wallHalf = 50;
 constexpr float wallVisible = 10;
@@ -248,10 +248,11 @@ int main() {
   buildStatsMenu();
   buildCreditsMenu();
   buildInstructionsMenu();
+  buildRunOverMenu;
   buildGameMenu();
   buildShopMenu();
   buildChestMenu();
-  buildFacesMenu();;
+  buildFacesMenu();
   buildWalls();
   expRenderer = std::make_unique<ExplosionRenderer>();
   backToMainMenu();
@@ -455,9 +456,10 @@ void startRun() {
 }
 
 void spawnDie(float x) {
-  if (die || diceLeft <= 0 || x < DROP_MIN_X || x > DROP_MAX_X) {
+  if (die || diceLeft <= 0 || x < DROP_MIN_X - 15 || x > DROP_MAX_X + 15) {
     return;
   }
+  x = std::max(DROP_MIN_X, std::min(x, DROP_MAX_X));
   diceLeft--;
   refreshDiceLabel();
   die = std::make_unique<Dice>(x, DROP_Y, runUpgrades);
