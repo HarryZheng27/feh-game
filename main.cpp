@@ -19,6 +19,8 @@
 #include "Ground.h"
 #include "Chest.h"
 #include "Dice.h"
+#include "Stats.h"
+#include "Save.h"
 
 struct Menu {
   std::vector<UIelement *> UIelements;
@@ -51,6 +53,7 @@ static Menu runOverMenu;
 static Menu shopMenu;
 static Menu chestMenu;
 static Menu faceMenu;
+static Menu resetMenu;
 static Menu *currentMenu = &mainMenu;
 
 // buttons/labels
@@ -59,6 +62,13 @@ static UIelement *diceLabel;
 static UIelement *damageButton;
 static UIelement *radiusButton;
 static UIelement *diceButton;
+
+static UIelement *blocksStat;
+static UIelement *diceStat;
+static UIelement *chestsStat;
+static UIelement *bestStat;
+static UIelement *runBlocksLabel;
+static UIelement *runOtherLabel;
 
 // input
 static bool wasTouching = false;
@@ -96,6 +106,7 @@ static void gotoInstructionsMenu();
 static void gotocreditsMenu();
 static void gotogameMenu();
 static void gotoShopMenu();
+static void gotoResetMenu();
 
 // run
 static void startRun();
@@ -119,31 +130,54 @@ static void chooseThird();
 static void pickFace(int face);
 static void drawFacePips();
 
+// stats
+static Stats stats;
+static void refreshStats();
+static void refreshRunOver();
+static void resetProgress();
+
+
 // build menus
 static void buildMainMenu() {
-  UIelement *title = new UIelement(BLACK, WHITE, "Rock Bottom", LCD_WIDTH / 2, LCD_HEIGHT * 2.5 / 12, 220, 30, nullptr);
+  UIelement *title = new UIelement(BLACK, WHITE, "Rock Bottom", LCD_WIDTH / 2, 50, 220, 30, nullptr);
   mainMenu.UIelements.push_back(title);
-  UIelement *statsButton = new UIelement(BLACK, WHITE, "Stats", LCD_WIDTH / 2, LCD_HEIGHT / 12 * 5, 100, 30, gotoStatsMenu);
+  UIelement *statsButton = new UIelement(BLACK, WHITE, "Stats", 225, 150, 110, 30, gotoStatsMenu);
   mainMenu.UIelements.push_back(statsButton);
-  UIelement *creditsButton = new UIelement(BLACK, WHITE, "Credits", LCD_WIDTH / 2, LCD_HEIGHT / 12*7, 100, 30, gotocreditsMenu);
+  UIelement *creditsButton = new UIelement(BLACK, WHITE, "Credits", 95, 200, 110, 30, gotocreditsMenu);
   mainMenu.UIelements.push_back(creditsButton);
-  UIelement *playButton = new UIelement(BLACK, WHITE, "Play", LCD_WIDTH / 2, LCD_HEIGHT / 12*9, 100, 30, startRun);
+  UIelement *playButton = new UIelement(BLACK, WHITE, "Play", LCD_WIDTH / 2, 100, 100, 30, startRun);
   mainMenu.UIelements.push_back(playButton);
-  UIelement *instructionsButton = new UIelement(BLACK, WHITE, "Instructions", LCD_WIDTH / 2, LCD_HEIGHT / 12*11, 150, 30, gotoInstructionsMenu);
+  UIelement *shopButton = new UIelement(BLACK, WHITE, "Shop", 95, 150, 110, 30, gotoShopMenu);
+  mainMenu.UIelements.push_back(shopButton);
+  UIelement *instructionsButton = new UIelement(BLACK, WHITE, "Help", 225, 200, 110, 30, gotoInstructionsMenu);
   mainMenu.UIelements.push_back(instructionsButton);
 }
 
 static void buildStatsMenu() {
-  UIelement *titleStats = new UIelement(BLACK, WHITE, "Stats", LCD_WIDTH / 2, LCD_HEIGHT * 2.5 / 12, 220, 30, nullptr);
-  UIelement *blocksBlownUpStat = new UIelement(BLACK, WHITE, "Blocks Blown up: 376", LCD_WIDTH / 2, LCD_HEIGHT / 12 * 5, 300, 30, nullptr);
-  UIelement *upgradesGottenStat = new UIelement(BLACK, WHITE, "Upgrades Gotten: 8", LCD_WIDTH / 2, LCD_HEIGHT / 12 * 7, 300, 30, nullptr);
-  UIelement *diceThrownStat = new UIelement(BLACK, WHITE, "Dice Thrown: 128", LCD_WIDTH / 2, LCD_HEIGHT / 12 * 9, 300, 30, nullptr);
-  UIelement *backButton = new UIelement(BLACK, WHITE, "Back", 40 ,  15, 80, 30, backToMainMenu);
+  UIelement *titleStats = new UIelement(BLACK, WHITE, "Stats", LCD_WIDTH / 2, 45, 220, 30, nullptr);
+  UIelement *backButton = new UIelement(BLACK, WHITE, "Back", 30 ,  15, 80, 30, backToMainMenu);
+  blocksStat = new UIelement(BLACK, WHITE, "", LCD_WIDTH / 2, 80, 300, 30, nullptr);
+  diceStat = new UIelement(BLACK, WHITE, "", LCD_WIDTH / 2, 115, 300, 30, nullptr);
+  chestsStat = new UIelement(BLACK, WHITE, "", LCD_WIDTH / 2, 150, 300, 30, nullptr);
+  bestStat = new UIelement(BLACK, WHITE, "", LCD_WIDTH / 2, 185, 300, 30, nullptr);
+  UIelement *reset = new UIelement(BLACK, WHITE, "Reset Progress", LCD_WIDTH / 2, 222, 200, 30, gotoResetMenu);
+
   statsMenu.UIelements.push_back(titleStats);
   statsMenu.UIelements.push_back(backButton);
-  statsMenu.UIelements.push_back(blocksBlownUpStat);
-  statsMenu.UIelements.push_back(upgradesGottenStat);
-  statsMenu.UIelements.push_back(diceThrownStat);
+  statsMenu.UIelements.push_back(blocksStat);
+  statsMenu.UIelements.push_back(diceStat);
+  statsMenu.UIelements.push_back(chestsStat);
+  statsMenu.UIelements.push_back(bestStat);
+  statsMenu.UIelements.push_back(reset);
+}
+
+static void buildResetMenu() {
+  UIelement *title = new UIelement(BLACK, WHITE, "Erase Everything?", LCD_WIDTH / 2, 70, 240, 30, nullptr);
+  UIelement *yes = new UIelement(BLACK, WHITE, "Yes", 95, 150, 100, 30, resetProgress);
+  UIelement *no = new UIelement(BLACK, WHITE, "No", 225, 150, 100, 30, gotoStatsMenu);
+  resetMenu.UIelements.push_back(title);
+  resetMenu.UIelements.push_back(yes);
+  resetMenu.UIelements.push_back(no);
 }
 
 static void buildCreditsMenu() {
@@ -177,11 +211,14 @@ static void buildGameMenu() {
 }
 
 static void buildRunOverMenu() {
-  UIelement *backButton = new UIelement(BLACK, WHITE, "Back", 40 ,  15, 80, 30, backToMainMenu);
-  runOverMenu.UIelements.push_back(new UIelement(BLACK, WHITE, "Run Over", LCD_WIDTH / 2, LCD_HEIGHT * 2.5 / 12, 220, 30, nullptr));
-  runOverMenu.UIelements.push_back(new UIelement(BLACK, WHITE, "Play Again", LCD_WIDTH / 2, LCD_HEIGHT / 12 * 5, 150, 30, startRun));
-  runOverMenu.UIelements.push_back(new UIelement(BLACK, WHITE, "Shop", LCD_WIDTH / 2, LCD_HEIGHT / 12 * 7, 150, 30, gotoShopMenu));
-  runOverMenu.UIelements.push_back(new UIelement(BLACK, WHITE, "Main Menu", LCD_WIDTH / 2, LCD_HEIGHT / 12 * 9, 150, 30, backToMainMenu));
+  runBlocksLabel = new UIelement(BLACK, WHITE, "", LCD_WIDTH / 2, 55, 300, 30, nullptr);
+  runOtherLabel = new UIelement(BLACK, WHITE, "", LCD_WIDTH / 2, 85, 300, 30, nullptr);
+  runOverMenu.UIelements.push_back(new UIelement(BLACK, WHITE, "Run Over", LCD_WIDTH / 2, 20, 220, 30, nullptr));
+  runOverMenu.UIelements.push_back(new UIelement(BLACK, WHITE, "Play Again", LCD_WIDTH / 2, 130, 150, 30, startRun));
+  runOverMenu.UIelements.push_back(new UIelement(BLACK, WHITE, "Shop", LCD_WIDTH / 2, 170, 150, 30, gotoShopMenu));
+  runOverMenu.UIelements.push_back(new UIelement(BLACK, WHITE, "Main Menu", LCD_WIDTH / 2, 210, 150, 30, backToMainMenu));
+  runOverMenu.UIelements.push_back(runBlocksLabel);
+  runOverMenu.UIelements.push_back(runOtherLabel);
 }
 
 static void buildShopMenu() {
@@ -248,14 +285,17 @@ int main() {
   buildStatsMenu();
   buildCreditsMenu();
   buildInstructionsMenu();
-  buildRunOverMenu;
+  buildRunOverMenu();
   buildGameMenu();
   buildShopMenu();
   buildChestMenu();
   buildFacesMenu();
+  buildResetMenu();
   buildWalls();
   expRenderer = std::make_unique<ExplosionRenderer>();
   backToMainMenu();
+  loadGame(playerStats, stats);
+  refreshStats();
 
   // main loop
   while (true) {
@@ -383,6 +423,7 @@ void backToMainMenu() {
 }
 
 void gotoStatsMenu() {
+  refreshStats();
   currentMenu = &statsMenu;
 }
 
@@ -397,6 +438,17 @@ void gotogameMenu() {
 
 void gotoInstructionsMenu() {
   currentMenu = &howToPlayMenu;
+}
+
+void gotoResetMenu() {
+  currentMenu = &resetMenu;
+}
+
+void resetProgress() {
+  playerStats = {0, 0, 0, 0};
+  stats = Stats();
+  saveGame(playerStats, stats);
+  gotoStatsMenu();
 }
 
 // run
@@ -416,6 +468,7 @@ void tick_dice() {
         damage *= 2;
       }
       int vDestroyed = ground.damage(die->getPos(), playerStats.blastRadius(), damage);
+      stats.recordBlocks(vDestroyed);
       leftoverVoxels += vDestroyed;
       playerStats.coins += leftoverVoxels / VOXELS_PER_COIN;
       leftoverVoxels %= VOXELS_PER_COIN;
@@ -424,6 +477,7 @@ void tick_dice() {
       for (Chest &chest : chests) {
         if (chest.tryOpen(ground)) {
           pendingChests++;
+          stats.recordChest();
         }
       }
       if (pendingChests > 0) {
@@ -436,6 +490,8 @@ void tick_dice() {
   if (!die && diceLeft == 0) {
     runEndTimer++;
     if (runEndTimer >= RUN_END_TICKS) {
+      saveGame(playerStats, stats);
+      refreshRunOver();
       currentMenu = &runOverMenu;
       currentGameState = &menus;
     }
@@ -443,6 +499,7 @@ void tick_dice() {
 }
 
 void startRun() {
+  stats.startRun();
   die.reset();
   ground = Ground();
   diceLeft = playerStats.starterDicePerRun();
@@ -461,6 +518,7 @@ void spawnDie(float x) {
   }
   x = std::max(DROP_MIN_X, std::min(x, DROP_MAX_X));
   diceLeft--;
+  stats.recordDie();
   refreshDiceLabel();
   die = std::make_unique<Dice>(x, DROP_Y, runUpgrades);
   die->launch(Vector2d(0, 0));
@@ -491,16 +549,19 @@ void refreshShop() {
 
 void buyDamage() {
   playerStats.buy(playerStats.damagePerPipsLevel);
+  saveGame(playerStats, stats);
   refreshShop();
 }
 
 void buyRadius() {
   playerStats.buy(playerStats.explosionRadiusLevel);
+  saveGame(playerStats, stats);
   refreshShop();
 }
 
 void buyDice() {
   playerStats.buy(playerStats.starterDicePerRunLevel);
+  saveGame(playerStats, stats);
   refreshShop();
 }
 
@@ -562,4 +623,16 @@ void spawnChests() {
     int left = GROUND_LEFT + (i * half) + Random.RandInt() % (half - CHEST_WIDTH);
     chests.push_back(Chest(left, CHEST_TOP));
   }
+}
+
+void refreshStats() {
+  blocksStat->SetText("Blocks blown up: " + std::to_string(stats.lifetime.blocksBlownUp));
+  diceStat->SetText("Dice thrown: " + std::to_string(stats.lifetime.diceThrown));
+  chestsStat->SetText("Chests opened: " + std::to_string(stats.lifetime.chestsOpened));
+  bestStat->SetText("Best run: " + std::to_string(stats.bestRun));
+}
+
+void refreshRunOver() {
+  runBlocksLabel->SetText("Blocks: " + std::to_string(stats.run.blocksBlownUp));
+  runOtherLabel->SetText("Dice: " + std::to_string(stats.run.diceThrown) + " Chests: " + std::to_string(stats.lifetime.chestsOpened));
 }
