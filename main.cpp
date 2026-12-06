@@ -37,9 +37,14 @@ static const int VOXELS_PER_COIN = 10;
 static const int RUN_END_TICKS = 100;
 static const int CHEST_TOP = GROUND_TOP + GROUND_HEIGHT - CHEST_HEIGHT; // temporary until ground has collision
 
-// chest/net popup
-static const int EXTRA_DICE = 3;
-static const int BIG_EXTRA_DICE = 5;
+// chest/net popup and upgrades
+static const int EXTRA_DICE_AMOUNT = 3;
+static const int PIP_DOWN_DICE = 2;
+static UIelement *choiceButtons[3];
+static UpgradeType offered[3];
+static UIelement *faceTitle;
+static bool pickingPipDown = false;
+static void chooseUpgrade(int slot);
 static const int FACE_X[6] = {160, 128, 192, 160, 160, 160};
 static const int FACE_Y[6] = {60, 92, 92, 92, 124, 156};
 
@@ -88,7 +93,6 @@ static PlayerUpgrades runUpgrades;
 
 static FEHImage chestImage;
 static FEHImage pipImages[MAX_PIPS];
-static UIelement *thirdButton;
 
 // methods
 // main loop
@@ -124,9 +128,6 @@ static void buyDice();
 // chest
 static void offerUpgrade();
 static void resumeRun();
-static void chooseExtraDice();
-static void choosePipUp();
-static void chooseThird();
 static void pickFace(int face);
 static void drawFacePips();
 
@@ -135,6 +136,9 @@ static Stats stats;
 static void refreshStats();
 static void refreshRunOver();
 static void resetProgress();
+
+// hud
+static void drawHud();
 
 
 // build menus
@@ -238,16 +242,17 @@ static void buildShopMenu() {
 
 static void buildChestMenu() {
   chestMenu.UIelements.push_back(new UIelement(BLACK, WHITE, "Chest!", LCD_WIDTH / 2, 30, 150, 30, nullptr));
-  chestMenu.UIelements.push_back(new UIelement(BLACK, WHITE, "+3 Dice", LCD_WIDTH / 2, 80, 260, 30, chooseExtraDice));
-  chestMenu.UIelements.push_back(new UIelement(BLACK, WHITE, "Pip Up", LCD_WIDTH / 2, 125, 260, 30, choosePipUp));
-  thirdButton = new UIelement(BLACK, WHITE, "", LCD_WIDTH / 2, 170, 260, 30, chooseThird);
-  chestMenu.UIelements.push_back(thirdButton);
+  for (int i = 0; i < 3; i++) {
+    choiceButtons[i] = new UIelement(BLACK, WHITE, "", LCD_WIDTH / 2, 80 + (45 * i), 300, 30, [i] { chooseUpgrade(i); });
+    chestMenu.UIelements.push_back(choiceButtons[i]);
+  }
 }
 
 static void buildFacesMenu() {
-  faceMenu.UIelements.push_back(new UIelement(BLACK, WHITE, "Pick a face", LCD_WIDTH / 2, 20, 160, 30, nullptr));
+  faceTitle = new UIelement(BLACK, WHITE, "", LCD_WIDTH / 2, 20, 220, 30, nullptr);
+  faceMenu.UIelements.push_back(faceTitle);
   for (int i = 0; i < 6; i++) {
-    faceMenu.UIelements.push_back(new UIelement(BLACK, WHITE, "", FACE_X[i], FACE_Y[i], 32, 32, [i] {pickFace(i);}));
+    faceMenu.UIelements.push_back(new UIelement(BLACK, WHITE, "", FACE_X[i], FACE_Y[i], 32, 32, [i] { pickFace(i); }));
   }
 }
 
@@ -322,6 +327,9 @@ int main() {
     }
 
     tick_UI();
+    if (currentMenu == &gameMenu) {
+      drawHud();
+    }
 
     if (currentMenu == &faceMenu) {
       drawFacePips();
@@ -463,11 +471,15 @@ void tick_dice() {
     if (die->fuseFinished()) {
       die->explode(EXPLOSION_SIZE);
       expRenderer->create(EXPLOSION_SIZE, die->getPos());
-      int damage = die->getLastRoll() * playerStats.damagePerPip();
-      if (runUpgrades.luckyThrees && die->getLastRoll() == 3) {
-        damage *= 2;
+
+      int roll = die->getLastRoll();
+      int damage = roll * playerStats.damagePerPip() * runUpgrades.damageMultiplier(roll);
+      float radius = playerStats.blastRadius() * runUpgrades.radiusMultiplier(roll);
+      int vDestroyed = ground.damage(die->getPos(), radius, damage);
+      if (roll == 1 && runUpgrades.has(SNAKE_EYES_UPGRADE)) {
+        diceLeft++;
+        refreshDiceLabel();
       }
-      int vDestroyed = ground.damage(die->getPos(), playerStats.blastRadius(), damage);
       stats.recordBlocks(vDestroyed);
       leftoverVoxels += vDestroyed;
       playerStats.coins += leftoverVoxels / VOXELS_PER_COIN;
@@ -571,8 +583,40 @@ void gotoShopMenu() {
 }
 
 void offerUpgrade() {
-  thirdButton->SetText(runUpgrades.luckyThrees ? "+5 Dice" : "Lucky 3's: 2x damage");
+  std::vector<UpgradeType> pool;
+  for (int i = 0; i < UPGRADE_COUNT; i++) {
+    UpgradeType type = static_cast<UpgradeType>(i);
+    if (runUpgrades.canOffer(type)) {
+      pool.push_back(type);
+    }
+  }
+  for (int i = 0; i < 3; i++) {
+    bool available = !pool.empty();
+    choiceButtons[i]->SetRendering(available);
+    if (available) {
+      int pick = Random.RandInt() % pool.size();
+      offered[i] = pool[pick];
+      choiceButtons[i]->SetText(UPGRADE_INFO[offered[i]].label);
+      pool.erase(pool.begin() + pick);
+    }
+  }
   currentMenu = &chestMenu;
+}
+
+void chooseUpgrade(int slot) {
+  UpgradeType type = offered[slot];
+  if (type == PIP_UP_UPGRADE || type == PIP_DOWN_UPGRADE) {
+    pickingPipDown = type == PIP_DOWN_UPGRADE;
+    faceTitle->SetText(pickingPipDown ? "Pip Down" : "Pip Up");
+    currentMenu = &faceMenu;
+    return;
+  }
+  if (type == EXTRA_DICE_UPGRADE) {
+    diceLeft += EXTRA_DICE_AMOUNT;
+  } else {
+    runUpgrades.owned[type] = true;
+  }
+  resumeRun();
 }
 
 void resumeRun() {
@@ -586,28 +630,15 @@ void resumeRun() {
   currentMenu = &gameMenu;
 }
 
-void chooseExtraDice() {
-  diceLeft += EXTRA_DICE;
-  resumeRun();
-}
-
-void choosePipUp() {
-  currentMenu = &faceMenu;
-}
-
-void chooseThird() {
-  if (runUpgrades.luckyThrees) {
-    diceLeft += BIG_EXTRA_DICE;
-  } else {
-    runUpgrades.luckyThrees = true;
-  }
-  resumeRun();
-}
-
 void pickFace(int face) {
-  if (runUpgrades.pipUp(face)) {
-    resumeRun();
+  bool changed = pickingPipDown ? runUpgrades.pipDown(face) : runUpgrades.pipUp(face);
+  if (!changed) {
+    return;
   }
+  if (pickingPipDown) {
+    diceLeft += PIP_DOWN_DICE;
+  }
+  resumeRun();
 }
 
 void drawFacePips() {
@@ -634,5 +665,22 @@ void refreshStats() {
 
 void refreshRunOver() {
   runBlocksLabel->SetText("Blocks: " + std::to_string(stats.run.blocksBlownUp));
-  runOtherLabel->SetText("Dice: " + std::to_string(stats.run.diceThrown) + " Chests: " + std::to_string(stats.lifetime.chestsOpened));
+  runOtherLabel->SetText("Dice: " + std::to_string(stats.run.diceThrown) + " Chests: " + std::to_string(stats.run.chestsOpened));
+}
+
+void drawHud() {
+  LCD.SetFontColor(WHITE);
+  for (int i = 0; i< 6; i++) {
+    int x = 27 + (FACE_X[i] - 160) / 32 * 18;
+    int y = 50 + (FACE_Y[i] - 60) / 32 * 18;
+    LCD.DrawRectangle(x - 9, y - 9, 18, 18);
+    pipImages[runUpgrades.faceValues[i] - 1].Draw(x - 7, y - 7);
+  }
+  int tagY = 85;
+  for (int i = SNAKE_EYES_UPGRADE; i < UPGRADE_COUNT; i++) {
+    if (runUpgrades.owned[i]) {
+      LCD.WriteAt(UPGRADE_INFO[i].tag, 268, tagY);
+      tagY += 18;
+    }
+  }
 }
