@@ -35,7 +35,7 @@ static const float DROP_MAX_X = 239;
 
 static const int VOXELS_PER_COIN = 10;
 static const int RUN_END_TICKS = 100;
-static const int CHEST_TOP = GROUND_TOP + GROUND_HEIGHT - CHEST_HEIGHT; // temporary until ground has collision
+static const int CHEST_TOP = LCD_HEIGHT - CHEST_HEIGHT; // temporary until ground has collision
 
 // chest/net popup and upgrades
 static const int EXTRA_DICE_AMOUNT = 3;
@@ -460,7 +460,7 @@ void gotogameMenu() {
 }
 
 void spawnBox() {
-  die = std::make_unique<Dice>(150, 50);  // replaces any die already out
+  die = std::make_unique<Dice>(150, 50, runUpgrades);  // replaces any die already out
   die->launch(Vector2d(-1, 0));
 }
 
@@ -482,7 +482,6 @@ void resetProgress() {
 // run
 
 void tick_dice() {
-  //TODO: merge changes together
   if (die) {
     die->tick();
     if (die->getPos().y > LCD_HEIGHT + 50) {
@@ -506,6 +505,8 @@ void tick_dice() {
         playerStats.coins += leftoverVoxels / VOXELS_PER_COIN;
         leftoverVoxels %= VOXELS_PER_COIN;
         std::cout << "Coins: " << playerStats.coins << std::endl;
+        die->explode(EXPLOSION_SIZE);
+        expRenderer->create(EXPLOSION_SIZE, die->getPos());
         die.reset();
         for (Chest &chest : chests) {
           if (chest.tryOpen(ground)) {
@@ -517,10 +518,9 @@ void tick_dice() {
           pendingChests--;
           offerUpgrade();
         }
-        die->explode(EXPLOSION_SIZE);
-        expRenderer->create(EXPLOSION_SIZE, die->getPos());
-        ground.damage(die->getPos(), die->getLastRoll() * BLAST_RADIUS + BASE_BLAST_RADIUS, die->getLastRoll() * DAMAGE_PER_PIP + BASE_DAMAGE);
-        die.reset();
+
+
+
       }
 
 
@@ -679,7 +679,7 @@ void spawnChests() {
   chests.clear();
   int half = GROUND_WIDTH / 2;
   for (int i = 0; i < 2; i++) {
-    int left = GROUND_LEFT + (i * half) + Random.RandInt() % (half - CHEST_WIDTH);
+    int left = GRID_LEFT + (i * half) + Random.RandInt() % (half - CHEST_WIDTH);
     chests.push_back(Chest(left, CHEST_TOP));
   }
 }

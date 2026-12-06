@@ -13,6 +13,8 @@ static constexpr int GRID_RIGHT = LCD_WIDTH * 4 / 5 - 10;
 static constexpr int COLS = (GRID_RIGHT - GRID_LEFT) / CELL_SIZE;
 static constexpr int ROWS = LCD_HEIGHT / CELL_SIZE;
 static constexpr int GROUND_TOP = LCD_HEIGHT / 2;
+static constexpr int GROUND_WIDTH = GRID_RIGHT-GRID_LEFT;
+static constexpr int GROUND_HEIGHT = LCD_HEIGHT - GROUND_TOP;
 
 static constexpr int START_HEALTH = 50;
 static constexpr int LOOSE_HEALTH = 16;   // health threshold for a piece of ground to become debris

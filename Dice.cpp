@@ -56,7 +56,7 @@ static RectangleCollider *addCollider(float x, float y, PhysicsObject *physics) 
     return gameplay.colliders.back().get();
 }
 
-Dice::Dice(float x, float y, const PlayerUpgrades &upgrades) : physics(x, y, 1, true), collider(addCollider(x, y, &physics)), renderer(*collider, FACE_COLOR, {}) {
+Dice::Dice(float x, float y, const PlayerUpgrades &upgrades) : physics(x, y, 1, true), collider(addCollider(x, y, &physics)), renderer(*collider, FACE_COLOR, {})
 {
     for (int i = 0; i < 6; i++) {
         faces[i].dots = upgrades.faceValues[i];
