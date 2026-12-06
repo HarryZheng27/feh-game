@@ -4,25 +4,49 @@
 #include "FEHImages.h"
 #include "globals.h"
 
-static const float HALF_SIZE = 7.0;
+static const float HALF_SIZE = 10.0;
 static const float RESTITUTION = 0.4;
 static const float FRICTION = 0.4;
+static const unsigned int FACE_COLOR = WHITE;
+static const float DOT_SPACING = 5.0; //how far away dots are from center
+static const int TICKS_PER_FACE = 9; // how fast the faces flicker while the die is rolling
 
-static FEHImage loadSprite(char path[]) {
-    FEHImage img;
-    img.Open(path);
-    return img;
+/**
+ * the dot texture, loaded once and shared by every die
+ */
+static const FEHImage &dotSprite() {
+    static const FEHImage dot("assets/dice_dot.png");
+    return dot;
 }
 
-static std::vector<FEHImage> loadFaces() {
-    std::vector<FEHImage> images;
-    images.push_back(loadSprite("DicePipsPNG/pip1.png"));
-    images.push_back(loadSprite("DicePipsPNG/pip2.png"));
-    images.push_back(loadSprite("DicePipsPNG/pip3.png"));
-    images.push_back(loadSprite("DicePipsPNG/pip4.png"));
-    images.push_back(loadSprite("DicePipsPNG/pip5.png"));
-    images.push_back(loadSprite("DicePipsPNG/pip6.png"));
-    return images;
+/**
+ * lays out dots like a real die face, as features so they spin with the die
+ * @param count how many dots, 1-6 are standard faces
+ */
+static std::vector<RenderedFeature> dotsFor(const int count) {
+    const float s = DOT_SPACING;
+    std::vector<Vector2d> spots;
+    if (count % 2 == 1) {
+        spots.push_back({0, 0}); // odd counts get a center dot
+    }
+    if (count >= 2) {
+        spots.push_back({-s, -s}); // 2 and 3 have the diagonal
+        spots.push_back({s, s});
+    }
+    if (count >= 4) {
+        spots.push_back({s, -s}); // 4 and 5 have the other diagonal
+        spots.push_back({-s, s});
+    }
+    if (count >= 6) {
+        spots.push_back({-s, 0}); // 6 has the left and right middle dots
+        spots.push_back({s, 0});
+    }
+
+    std::vector<RenderedFeature> dots;
+    for (const Vector2d &spot : spots) {
+        dots.push_back({dotSprite(), spot, Vector2d(4.0, 4.0)});
+    }
+    return dots;
 }
 
 static RectangleCollider *addCollider(float x, float y, PhysicsObject *physics) {
@@ -31,15 +55,11 @@ static RectangleCollider *addCollider(float x, float y, PhysicsObject *physics) 
     return gameplay.colliders.back().get();
 }
 
-Dice::Dice(float x, float y) 
-: physics(x, y, 1, true), 
-collider(addCollider(x, y, &physics)), 
-renderer(*collider, loadFaces()) {
+Dice::Dice(float x, float y) : physics(x, y, 1, true), collider(addCollider(x, y, &physics)), renderer(*collider, FACE_COLOR, {}) {
     for (int i = 0; i < 6; i++) {
         faces[i].dots = i + 1;
     }
-    renderer.setAnimating(false);
-    renderer.setFramesPerAnimation(9);
+    showFace(0);
     exploded = false;
     lastRoll = -1;
 }
@@ -55,6 +75,9 @@ Dice::~Dice() {
 
 void Dice::tick() {
     physics.tick();
+    if (rolling && ++faceTicks >= TICKS_PER_FACE) {
+        showFace((shownFace + 1) % 6); // flicker through faces until it lands
+    }
     renderer.tick();
     if (rolling) {
         // magic number; i have no idea why 5.9 is the number that works it just is don't ask, fix when collision is fixed 
@@ -71,13 +94,11 @@ void Dice::launch(Vector2d v) {
     rolling = true;
     restTicks = 0;
     fuseTicks = -1;
-    renderer.setAnimating(true);
 }
 
 int Dice::roll() {
     int rInt = Random.RandInt() % 6;
-    renderer.setAnimating(false);
-    renderer.setFrame(rInt);
+    showFace(rInt);
     lastRoll = faces[rInt].dots;
     return lastRoll;
 }
@@ -120,4 +141,10 @@ bool Dice::fuseFinished() {
 
 int Dice::getLastRoll() {
     return lastRoll;
+}
+
+void Dice::showFace(const int index) {
+    shownFace = index;
+    faceTicks = 0;
+    renderer.setFeatures(dotsFor(faces[index].dots));
 }

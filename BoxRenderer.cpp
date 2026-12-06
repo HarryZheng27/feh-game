@@ -70,9 +70,19 @@ void BoxRenderer::renderFeatures() const {
         return;
     }
     for (RenderedFeature feature : features) {
-        const Vector2d position = feature.offset.rotate(collider->getRotation());
-        feature.sprite.Draw(static_cast<int>(position.x), static_cast<int>(position.y));
+        // spin the offset with the box, then move from the sprite's center to its top-left corner for Draw
+        const Vector2d center = collider->getPos().add(feature.offset.rotate(collider->getRotation()));
+        const Vector2d topLeft = center.subtract(feature.spriteSize.scale(0.5f));
+        feature.sprite.Draw(static_cast<int>(std::lround(topLeft.x)), static_cast<int>(std::lround(topLeft.y)));
     }
+}
+
+void BoxRenderer::setColor(unsigned int color) {
+    this->color = color;
+}
+
+void BoxRenderer::setFeatures(const std::vector<RenderedFeature> &features) {
+    this->features = features;
 }
 
 void BoxRenderer::tick() {

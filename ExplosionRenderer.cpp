@@ -1,7 +1,8 @@
 #include <ExplosionRenderer.h>
 #include <FEHImages.h>
 
-static int const FRAME_DELAY = 8;
+static constexpr int FRAME_DELAY = 3;
+static constexpr int SPRITE_SIZE = 32;
 
 static std::vector<FEHImage> activeImages;
 
@@ -31,7 +32,7 @@ ExplosionRenderer::ExplosionRenderer() {
 }
 
 void ExplosionRenderer::create(int size, Vector2d pos) {
-    position = position = Vector2d(pos.x - size / 2, pos.y - size / 2);
+    position = Vector2d(pos.x - SPRITE_SIZE / 2, pos.y - SPRITE_SIZE / 2);
     frameCount = 0;
     animationCount = 0;
     playing = true;

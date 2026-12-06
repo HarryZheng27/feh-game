@@ -88,9 +88,11 @@ public:
 
 
   /**
-   * finds every collision between colliders in collidersListGlobal and resolves them all together, call once per tick
+   * finds every collision between colliders in arg and resolves them all together, call once per tick
    */
   static void solveAllCollisions(const std::vector<std::unique_ptr<RectangleCollider>> &colliders);
+
+  void solveCollisionsBetweenThisAndColliders(const std::vector<std::unique_ptr<RectangleCollider>> &colliders);
 
   Vector2d getPos() const;
 

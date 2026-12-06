@@ -3,9 +3,7 @@
 
 class ExplosionRenderer {
     public:
-    // constructor opens explosion images
     ExplosionRenderer();
-    // plays the explosion of YxY size, at x, y
     void tick();
     void create(int size, Vector2d pos);
     Vector2d position;
