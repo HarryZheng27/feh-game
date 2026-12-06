@@ -3,6 +3,7 @@
 #include "FEHRandom.h"
 #include "FEHImages.h"
 #include "globals.h"
+#include <string>
 
 static const float HALF_SIZE = 10.0;
 static const float RESTITUTION = 0.4;
@@ -55,9 +56,10 @@ static RectangleCollider *addCollider(float x, float y, PhysicsObject *physics) 
     return gameplay.colliders.back().get();
 }
 
-Dice::Dice(float x, float y) : physics(x, y, 1, true), collider(addCollider(x, y, &physics)), renderer(*collider, FACE_COLOR, {}) {
+Dice::Dice(float x, float y, const PlayerUpgrades &upgrades) : physics(x, y, 1, true), collider(addCollider(x, y, &physics)), renderer(*collider, FACE_COLOR, {}) {
+{
     for (int i = 0; i < 6; i++) {
-        faces[i].dots = i + 1;
+        faces[i].dots = upgrades.faceValues[i];
     }
     showFace(0);
     exploded = false;

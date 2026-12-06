@@ -4,11 +4,12 @@
 #include "BoxRenderer.h"
 #include "Vector2d.h"
 #include "DiceFace.h"
+#include "PlayerUpgrades.h"
 
 class Dice {
     public:
         // constructor with just position for now, can later pass in a dicestats struct
-        Dice(float x, float y);
+        Dice(float x, float y, const PlayerUpgrades &upgrades);
         // removes collider from the global list
         ~Dice();
         // draws the dice

@@ -206,7 +206,8 @@ void Ground::draw() const {
     }
 }
 
-void Ground::damage(const Vector2d center, const float radius, const int amount) {
+int Ground::damage(const Vector2d center, const float radius, const int amount) {
+    int voxelsDestroyed = 0;
     // only visit cells inside the blast's bounding box
     const int firstCol = std::max(0, static_cast<int>(std::floor((center.x - radius - GRID_LEFT) / CELL_SIZE)));
     const int lastCol = std::min(COLS - 1, static_cast<int>(std::floor((center.x + radius - GRID_LEFT) / CELL_SIZE)));
@@ -228,6 +229,7 @@ void Ground::damage(const Vector2d center, const float radius, const int amount)
 
             const float strength = 1 - distance / radius;
             cellHealth -= static_cast<int>(amount * strength);
+            voxelsDestroyed++;
             dirty = true;
 
             if (cellHealth > 0 && cellHealth <= LOOSE_HEALTH && debris.size() < MAX_DEBRIS) {
@@ -250,6 +252,7 @@ void Ground::damage(const Vector2d center, const float radius, const int amount)
     if (dirty) {
         rebuild();
     }
+    return voxelsDestroyed;
 }
 
 // texture gen

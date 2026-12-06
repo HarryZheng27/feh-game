@@ -55,7 +55,7 @@ class Ground {
 public:
     Ground();
 
-    void damage(Vector2d center, float radius, int amount);
+    int damage(Vector2d center, float radius, int amount);
 
     bool isSolid(int x, int y) const;
 

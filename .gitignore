@@ -44,3 +44,6 @@ game
 
 # CLion
 cmake-build-*/
+
+# saves
+savegame.txt
