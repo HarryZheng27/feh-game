@@ -16,9 +16,20 @@ enum class RendererType {
 
 };
 
+/**
+ * a sprite stuck to a box, it follows the box's rotation around its center
+ * (the sprite itself isn't rotated, only where it's drawn)
+ */
 struct RenderedFeature {
     FEHImage sprite;
+    /**
+     * where the sprite's center sits, relative to the box's center before rotation
+     */
     Vector2d offset;
+    /**
+     * the sprite's width and height in pixels, used to center it on offset
+     */
+    Vector2d spriteSize;
 };
 
 class BoxRenderer {
@@ -33,6 +44,8 @@ public:
     void setFramesPerAnimation(int framesPerAnimation);
     void setFrame(int index);
     void setAnimating(bool on);
+    void setColor(unsigned int color);
+    void setFeatures(const std::vector<RenderedFeature> &features);
 private:
     /**
      * fills a rectangle, trimmed to the part that's on screen

@@ -1,62 +1,320 @@
 #include "Ground.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+
 #include "FEHLCD.h"
-#include <math.h>
+#include "FEHRandom.h"
+#include "globals.h"
 
-static const int START_HEALTH = 50;
 
-Ground::Ground() {
-    voxels.assign(GROUND_HEIGHT * GROUND_WIDTH, GroundVoxel{START_HEALTH});
+
+
+/**
+ * @param low low bound
+ * @param high high bound
+ * @return random float between low and high
+ */
+static float randomBetween(const float low, const float high) {
+    return low + (high - low) * (Random.RandInt() % 1000) / 1000.0f;
 }
 
-bool Ground::isSolid(int x, int y) {
-    int col = x - GROUND_LEFT;
-    int row = y - GROUND_TOP;
-    int index = row * GROUND_WIDTH + col;
-    if (col < 0 || col >= GROUND_WIDTH || row < 0 || row >= GROUND_HEIGHT) {
+static Vector2d cellCenter(const int col, const int row) {
+    return {GRID_LEFT + col * CELL_SIZE + CELL_SIZE / 2.0f, row * CELL_SIZE + CELL_SIZE / 2.0f};
+}
+
+/**
+ * removes colliders from gameplay, DON'T TOUCH if you touch it might just implode
+ */
+static void removeColliders(const std::vector<RectangleCollider *> &targets) {
+    if (targets.empty()) {
+        return;
+    }
+    auto &all = gameplay.colliders;
+    all.erase(std::remove_if(all.begin(), all.end(), [&](const std::unique_ptr<RectangleCollider> &collider) {
+        return std::find(targets.begin(), targets.end(), collider.get()) != targets.end();
+    }), all.end());
+}
+
+static RectangleCollider *addDebrisCollider(const Vector2d pos, PhysicsObject *physics) {
+    gameplay.colliders.push_back(std::make_unique<RectangleCollider>(
+        Vector2d(CELL_SIZE / 2.0f, CELL_SIZE / 2.0f), pos, physics, BOUNCINESS, FRICTION, 0));
+    return gameplay.colliders.back().get();
+}
+
+Debris::Debris(const Vector2d pos, const Vector2d velocity, const int health, const unsigned int color)
+    : health(health), physics(pos.x, pos.y, 1, true), collider(addDebrisCollider(pos, &physics)), renderer(*collider, color) {
+    physics.setVelocity(velocity);
+}
+
+Debris::~Debris() {
+    removeColliders({collider});
+}
+
+Ground::Ground() : health(COLS * ROWS, 0) {
+    for (int row = GROUND_TOP / CELL_SIZE; row < ROWS; ++row) {
+        for (int col = 0; col < COLS; ++col) {
+            cell(col, row) = START_HEALTH;
+        }
+    }
+}
+
+int &Ground::cell(const int col, const int row) {
+    return health[row * COLS + col];
+}
+
+int Ground::cell(const int col, const int row) const {
+    return health[row * COLS + col];
+}
+
+bool Ground::isSolid(const int x, const int y) const {
+    const int col = static_cast<int>(std::floor((x - GRID_LEFT) / static_cast<float>(CELL_SIZE)));
+    const int row = static_cast<int>(std::floor(y / static_cast<float>(CELL_SIZE)));
+    if (col < 0 || col >= COLS || row < 0 || row >= ROWS) {
         return false;
     }
-    return voxels[index].health > 0;
+    return cell(col, row) > 0;
 }
 
-void Ground::draw() {
-    LCD.SetFontColor(DIMGRAY);
-    for (int row = 0; row < GROUND_HEIGHT; row++) {
-        for (int col = 0; col < GROUND_WIDTH; col++) {
-            int index = row * GROUND_WIDTH + col;
-            GroundVoxel currentGV = voxels[index];
-            if (currentGV.health <= 0) {
-                
-            } else {
-                // these need changing if we have voxels with different health amounts
-                if (currentGV.health > 33) {
-                    LCD.SetFontColor(0x008000);
-                } else if (currentGV.health > 16) {
-                    LCD.SetFontColor(0xFFD700);
-                } else {
-                    LCD.SetFontColor(0xFF2C2C);
-                }
-                LCD.DrawPixel(col + GROUND_LEFT, row + GROUND_TOP);
+std::vector<Ground::CellRect> Ground::mergeCells(int (*keyOf)(int)) const {
+    std::vector<CellRect> rects;
+    std::vector<bool> used(health.size(), false);
+    auto canTake = [&](const int col, const int row, const int key) {
+        return !used[row * COLS + col] && keyOf(cell(col, row)) == key;
+    };
+
+    for (int row = 0; row < ROWS; ++row) {
+        for (int col = 0; col < COLS; ++col) {
+            const int key = keyOf(cell(col, row));
+            if (key == 0 || used[row * COLS + col]) {
+                continue;
             }
+
+            // make box as wide as possible
+            int width = 1;
+            while (col + width < COLS && canTake(col + width, row, key)) {
+                ++width;
+            }
+            // then grow down while the whole row below matches
+            int height = 1;
+            while (row + height < ROWS) {
+                bool fullRow = true;
+                for (int i = 0; i < width && fullRow; ++i) {
+                    fullRow = canTake(col + i, row + height, key);
+                }
+                if (!fullRow) {
+                    break;
+                }
+                ++height;
+            }
+
+            for (int y = row; y < row + height; ++y) {
+                for (int x = col; x < col + width; ++x) {
+                    used[y * COLS + x] = true;
+                }
+            }
+            rects.push_back({col, row, width, height, key});
         }
+    }
+    return rects;
+}
+
+void Ground::rebuild() {
+    removeColliders(colliders);
+    colliders.clear();
+
+    for (const CellRect &rect : mergeCells([](const int cellHealth) { return cellHealth > 0 ? 1 : 0; })) {
+        const Vector2d halfSize(rect.width * CELL_SIZE / 2.0f, rect.height * CELL_SIZE / 2.0f);
+        const Vector2d center(GRID_LEFT + rect.col * CELL_SIZE + halfSize.x, rect.row * CELL_SIZE + halfSize.y);
+        gameplay.colliders.push_back(std::make_unique<RectangleCollider>(halfSize, center, nullptr, BOUNCINESS, FRICTION, 0));
+        colliders.push_back(gameplay.colliders.back().get());
+    }
+
+    dirty = false;
+}
+
+void Ground::update() {
+    if (!textureGenerated) {
+        generateRandom();
+        textureGenerated = true;
+    }
+    tickDebris();
+    // one row per tick, so clearing several rows makes the ground rise smoothly instead of jumping
+    if (surfaceCleared()) {
+        shiftUp();
+    }
+    if (dirty) {
+        rebuild();
     }
 }
 
-int Ground::damage(Vector2d center, float radius, int amount) {
-    int voxelsDestroyed = 0;
-    for (int row = 0; row < GROUND_HEIGHT; row++) {
-        for (int col = 0; col < GROUND_WIDTH; col++) {
-            int index = row * GROUND_WIDTH + col;
-            float dx = col + GROUND_LEFT - center.x;
-            float dy = (row + GROUND_TOP) - center.y;
-            float distance = pow(dx*dx + dy*dy, 0.5);
-            bool wasSolid = voxels[index].health > 0;
-            if (distance < radius) {
-                voxels[index].health -= amount * (1 - distance / radius);
-                if (wasSolid && voxels[index].health <= 0) {
-                    voxelsDestroyed++;
+void Ground::tickDebris() {
+    for (auto it = debris.begin(); it != debris.end();) {
+        Debris &piece = **it;
+        piece.physics.tick();
+
+        bool remove = false;
+        if (piece.physics.getPos().y > LCD_HEIGHT + CELL_SIZE * 4) {
+            remove = true; // fell out through a hole in the bottom
+        } else {
+            const bool slow = piece.physics.getVelocity().getMagnitude() < DEBRIS_REST_SPEED;
+            piece.restTicks = slow ? piece.restTicks + 1 : 0;
+            if (piece.restTicks >= REST_TICKS_TO_SETTLE) {
+                settle(piece);
+                remove = true;
+            }
+        }
+        it = remove ? debris.erase(it) : it + 1;
+    }
+}
+
+void Ground::settle(const Debris &piece) {
+    const Vector2d pos = piece.physics.getPos();
+    const int col = static_cast<int>(std::floor((pos.x - GRID_LEFT) / CELL_SIZE));
+    int row = std::min(ROWS - 1, static_cast<int>(std::floor(pos.y / CELL_SIZE)));
+    if (col < 0 || col >= COLS) {
+        return;
+    }
+    while (row >= 0 && cell(col, row) > 0) {
+        --row;
+    }
+    if (row < 0) {
+        return;
+    }
+    cell(col, row) = piece.health;
+    dirty = true;
+}
+
+void Ground::draw() const {
+    for (int row = 0; row < ROWS; ++row) {
+        for (int col = 0; col < COLS; ++col) {
+            const int cellHealth = cell(col, row);
+            if (cellHealth <= 0) {
+                continue;
+            }
+            for (int y = row * CELL_SIZE; y < (row + 1) * CELL_SIZE; ++y) {
+                for (int x = col * CELL_SIZE; x < (col + 1) * CELL_SIZE; ++x) {
+                    LCD.SetFontColor(pixelColor(x, y, cellHealth));
+                    LCD.DrawPixel(GRID_LEFT + x, y);
                 }
             }
         }
+    }
+    for (const auto &piece : debris) {
+        piece->renderer.tick();
+    }
+}
+
+int Ground::damage(const Vector2d center, const float radius, const int amount) {
+    int voxelsDestroyed = 0;
+    // only visit cells inside the blast's bounding box
+    const int firstCol = std::max(0, static_cast<int>(std::floor((center.x - radius - GRID_LEFT) / CELL_SIZE)));
+    const int lastCol = std::min(COLS - 1, static_cast<int>(std::floor((center.x + radius - GRID_LEFT) / CELL_SIZE)));
+    const int firstRow = std::max(0, static_cast<int>(std::floor((center.y - radius) / CELL_SIZE)));
+    const int lastRow = std::min(ROWS - 1, static_cast<int>(std::floor((center.y + radius) / CELL_SIZE)));
+
+    for (int row = firstRow; row <= lastRow; ++row) {
+        for (int col = firstCol; col <= lastCol; ++col) {
+            int &cellHealth = cell(col, row);
+            if (cellHealth <= 0) {
+                continue;
+            }
+            const Vector2d position = cellCenter(col, row);
+            const Vector2d offset = position.subtract(center);
+            const float distance = offset.getMagnitude();
+            if (distance >= radius) {
+                continue;
+            }
+
+            const float strength = 1 - distance / radius;
+            cellHealth -= static_cast<int>(amount * strength);
+            voxelsDestroyed++;
+            dirty = true;
+
+            if (cellHealth > 0 && cellHealth <= LOOSE_HEALTH && debris.size() < MAX_DEBRIS) {
+                // random up speed
+                const float upSpeed = (3 + 12 * strength) * randomBetween(0.8f, 1.2f);
+                // side speed is offset + random value
+                const float lean = offset.x / radius * DEBRIS_SIDE_BIAS + randomBetween(-1, 1);
+                // clamp side speed so we don't just hit the side wall
+                const float sideSpeed = std::max(-DEBRIS_MAX_SIDE_SPEED, std::min(DEBRIS_MAX_SIDE_SPEED, lean * DEBRIS_SIDE_SPEED));
+                const Vector2d velocity(sideSpeed, -upSpeed);
+                // debris is one solid color, so it takes the color from the middle of its cell
+                const unsigned int color = pixelColor(col * CELL_SIZE + CELL_SIZE / 2, row * CELL_SIZE + CELL_SIZE / 2, cellHealth);
+                debris.push_back(std::make_unique<Debris>(position, velocity, cellHealth, color));
+                debris.back()->physics.setAngularVelocity(randomBetween(-0.3f, 0.3f));
+                cellHealth = 0;
+            }
+        }
+    }
+
+    if (dirty) {
+        rebuild();
     }
     return voxelsDestroyed;
+}
+
+// texture gen
+void Ground::generateRandom() {
+    for (int y = 0; y < TEXTURE_HEIGHT; y++) {
+        for (int x = 0; x < TEXTURE_WIDTH; x++) {
+            textureArray[y][x] = rand();
+        }
+    }
+}
+
+void Ground::updateRandom(int rows) {
+    // every row moves up, not just the first few, then the rows left open at the bottom get new noise
+    for (int y = 0; y < TEXTURE_HEIGHT - rows; y++) {
+        for (int x = 0; x < TEXTURE_WIDTH; x++) {
+            textureArray[y][x] = textureArray[y + rows][x];
+        }
+    }
+
+    for (int y = TEXTURE_HEIGHT - rows; y < TEXTURE_HEIGHT; ++y) {
+        for (int x = 0; x < TEXTURE_WIDTH; x++) {
+            textureArray[y][x] = rand();
+        }
+    }
+}
+
+unsigned int Ground::convertIntToGrayscaleColor(const int value) {
+    // calculate gray value given current random int
+    const unsigned int gray = TEXTURE_MIN_GRAY + value * (TEXTURE_MAX_GRAY - TEXTURE_MIN_GRAY) / RAND_MAX;
+    return gray << 16 | gray << 8 | gray;
+}
+
+unsigned int Ground::pixelColor(const int x, const int y, const int cellHealth) const {
+    const unsigned int color = convertIntToGrayscaleColor(textureArray[y][x]);
+    const float healthFraction = std::min(1.0f, static_cast<float>(cellHealth) / START_HEALTH);
+    const float brightness = DAMAGED_BRIGHTNESS + (1 - DAMAGED_BRIGHTNESS) * healthFraction;
+    auto channel = [&](const int shift) {
+        return static_cast<unsigned int>(((color >> shift) & 0xFF) * brightness) << shift;
+    };
+    return channel(16) | channel(8) | channel(0);
+}
+
+bool Ground::surfaceCleared() const {
+    const int surfaceRow = GROUND_TOP / CELL_SIZE;
+    int solidCells = 0;
+    for (int col = 0; col < COLS; ++col) {
+        if (cell(col, surfaceRow) > 0) {
+            ++solidCells;
+        }
+    }
+    return solidCells <= COLS * SURFACE_CLEAR_FRACTION;
+}
+
+void Ground::shiftUp() {
+    // the top row falls off the top of the grid, a fresh full-health row comes in at the bottom
+    std::move(health.begin() + COLS, health.end(), health.begin());
+    std::fill(health.end() - COLS, health.end(), START_HEALTH);
+    updateRandom(CELL_SIZE);
+
+    // debris rides along so resting pieces stay on the ground
+    for (const auto &piece : debris) {
+        piece->physics.translate(Vector2d(0, -CELL_SIZE));
+    }
+    dirty = true;
 }

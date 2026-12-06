@@ -27,8 +27,8 @@ struct Menu {
 };
 
 // constants
-static const int FUSE_TICKS = 90;
-static const int EXPLOSION_SIZE = 32;
+static const int FUSE_TICKS = 10;
+static const int EXPLOSION_SIZE = 32; //sprite size, NOT destruction size
 static const float DROP_Y = 50;
 static const float DROP_MIN_X = 81;
 static const float DROP_MAX_X = 239;
@@ -88,6 +88,8 @@ static int leftoverVoxels = 0;
 static int pendingChests = 0;
 static int runEndTimer = 0;
 
+static void tick_dice();
+
 PermanentPlayerUpgrades playerStats = {0, 0, 0, 0};
 static PlayerUpgrades runUpgrades;
 
@@ -109,6 +111,16 @@ static void gotoStatsMenu();
 static void gotoInstructionsMenu();
 static void gotocreditsMenu();
 static void gotogameMenu();
+static void spawnBox();
+static bool paused = false;
+constexpr float wallHalf = 50;
+constexpr float wallVisible = 10;
+constexpr float halfW = LCD_WIDTH / 2.0f;
+constexpr float halfH = LCD_HEIGHT / 2.0f;
+static const int DAMAGE_PER_PIP = 15;
+static const int BLAST_RADIUS = 5; // per pip
+static constexpr int BASE_DAMAGE = 30;
+static constexpr int BASE_BLAST_RADIUS = 20;
 static void gotoShopMenu();
 static void gotoResetMenu();
 
@@ -139,7 +151,6 @@ static void resetProgress();
 
 // hud
 static void drawHud();
-
 
 // build menus
 static void buildMainMenu() {
@@ -272,15 +283,14 @@ static void buildWalls() {
   gameplay.renderers.push_back(std::make_unique<BoxRenderer>(*gameplay.colliders.back(), SILVER));
   gameplay.colliders.push_back(std::make_unique<RectangleCollider>(Vector2d(LCD_WIDTH/2, 100), Vector2d(LCD_WIDTH/2, LCD_HEIGHT + 80), nullptr, 0, 0, 0));
   gameplay.renderers.push_back(std::make_unique<BoxRenderer>(*gameplay.colliders.back(), SILVER));
+
+
+  gameplay.colliders.push_back(std::make_unique<RectangleCollider>(Vector2d(LCD_WIDTH/2, 100), Vector2d(LCD_WIDTH/2, LCD_HEIGHT + 80), nullptr, 0, 0, 0));
+  gameplay.renderers.push_back(std::make_unique<BoxRenderer>(*gameplay.colliders.back(), SILVER));
 }
 
-// unused
-constexpr float wallHalf = 50;
-constexpr float wallVisible = 10;
-constexpr float halfW = LCD_WIDTH / 2.0f;
-constexpr float halfH = LCD_HEIGHT / 2.0f;
-
 int main() {
+  Random.Seed(); // make sure we reset random
   menus = {"menu", {}, {}, {}, {}};
   currentGameState = &menus;
 
@@ -320,6 +330,7 @@ int main() {
       for (Chest &chest : chests) {
         chest.draw(chestImage);
       }
+      ground.update();
       ground.draw();
       if (!frozen) {
         tick_dice();
@@ -371,8 +382,10 @@ void tick_particles() {
  * tick physics
  */
 void tick_physics() {
-  for (const auto & obj : currentGameState->physicsObjects) {
-    obj->tick();
+  if (!paused) {
+    for (const auto & obj : currentGameState->physicsObjects) {
+      obj->tick();
+    }
   }
 }
 
@@ -380,7 +393,9 @@ void tick_physics() {
  * should tick before everything pretty much
  */
 void tick_collisions() {
-  RectangleCollider::solveAllCollisions(currentGameState->colliders);
+  if (!paused) {
+    RectangleCollider::solveAllCollisions(currentGameState->colliders);
+  }
 }
 
 // input
@@ -415,7 +430,7 @@ void tick_UI() {
     pressedElement = nullptr;
     released->SetPressed(false);
     if (released->contains(touchX, touchY)) {
-      released->click(); // may change currentMenu, so do this last
+      released->click();
     }
   } else if (!touching && wasTouching && currentMenu == &gameMenu) {
     spawnDie(touchX);
@@ -444,6 +459,11 @@ void gotogameMenu() {
   currentGameState = &gameplay;
 }
 
+void spawnBox() {
+  die = std::make_unique<Dice>(150, 50);  // replaces any die already out
+  die->launch(Vector2d(-1, 0));
+}
+
 void gotoInstructionsMenu() {
   currentMenu = &howToPlayMenu;
 }
@@ -462,40 +482,48 @@ void resetProgress() {
 // run
 
 void tick_dice() {
+  //TODO: merge changes together
   if (die) {
     die->tick();
-    if (die->atRest()) {
-      die->roll();
-      die->lightFuse(FUSE_TICKS);
-    }
-    if (die->fuseFinished()) {
-      die->explode(EXPLOSION_SIZE);
-      expRenderer->create(EXPLOSION_SIZE, die->getPos());
-
-      int roll = die->getLastRoll();
-      int damage = roll * playerStats.damagePerPip() * runUpgrades.damageMultiplier(roll);
-      float radius = playerStats.blastRadius() * runUpgrades.radiusMultiplier(roll);
-      int vDestroyed = ground.damage(die->getPos(), radius, damage);
-      if (roll == 1 && runUpgrades.has(SNAKE_EYES_UPGRADE)) {
-        diceLeft++;
-        refreshDiceLabel();
+    if (die->getPos().y > LCD_HEIGHT + 50) {
+      die.reset(); // fell out of screen
+    } else {
+      if (die->atRest()) {
+        die->roll();
+        die->lightFuse(FUSE_TICKS);
       }
-      stats.recordBlocks(vDestroyed);
-      leftoverVoxels += vDestroyed;
-      playerStats.coins += leftoverVoxels / VOXELS_PER_COIN;
-      leftoverVoxels %= VOXELS_PER_COIN;
-      std::cout << "Coins: " << playerStats.coins << std::endl;
-      die.reset();
-      for (Chest &chest : chests) {
-        if (chest.tryOpen(ground)) {
-          pendingChests++;
-          stats.recordChest();
+      if (die->fuseFinished()) {
+        int roll = die->getLastRoll();
+        int damage = roll * playerStats.damagePerPip() * runUpgrades.damageMultiplier(roll);
+        float radius = playerStats.blastRadius() * runUpgrades.radiusMultiplier(roll);
+        int vDestroyed = ground.damage(die->getPos(), radius, damage);
+        if (roll == 1 && runUpgrades.has(SNAKE_EYES_UPGRADE)) {
+          diceLeft++;
+          refreshDiceLabel();
         }
+        stats.recordBlocks(vDestroyed);
+        leftoverVoxels += vDestroyed;
+        playerStats.coins += leftoverVoxels / VOXELS_PER_COIN;
+        leftoverVoxels %= VOXELS_PER_COIN;
+        std::cout << "Coins: " << playerStats.coins << std::endl;
+        die.reset();
+        for (Chest &chest : chests) {
+          if (chest.tryOpen(ground)) {
+            pendingChests++;
+            stats.recordChest();
+          }
+        }
+        if (pendingChests > 0) {
+          pendingChests--;
+          offerUpgrade();
+        }
+        die->explode(EXPLOSION_SIZE);
+        expRenderer->create(EXPLOSION_SIZE, die->getPos());
+        ground.damage(die->getPos(), die->getLastRoll() * BLAST_RADIUS + BASE_BLAST_RADIUS, die->getLastRoll() * DAMAGE_PER_PIP + BASE_DAMAGE);
+        die.reset();
       }
-      if (pendingChests > 0) {
-        pendingChests--;
-        offerUpgrade();
-      }
+
+
     }
   }
   expRenderer->tick();

@@ -96,6 +96,8 @@ static void applyClampedImpulse(PhysicsObject *first, PhysicsObject *second, con
     second->applyImpulse(impulse.inverse(), secondOffset);
 }
 
+
+
 void RectangleCollider::solveAllCollisions(const std::vector<std::unique_ptr<RectangleCollider>> &colliders) {
     for (auto &collider : colliders) {
         collider->syncFromPhysics();

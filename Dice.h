@@ -27,6 +27,8 @@ class Dice {
         bool fuseFinished();
         int getLastRoll();
     private:
+        // puts a face's dots on the renderer
+        void showFace(int index);
         PhysicsObject physics;
         RectangleCollider *collider;
         BoxRenderer renderer;
@@ -39,4 +41,8 @@ class Dice {
         bool exploded;
         int fuseTicks = -1;
         int lastRoll;
+        // index into faces of the face being drawn
+        int shownFace = 0;
+        // ticks since the drawn face last changed, for flickering while rolling
+        int faceTicks = 0;
 };
