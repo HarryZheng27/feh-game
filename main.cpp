@@ -105,6 +105,10 @@ static void tick_foreground();
 static void tick_particles();
 static void tick_UI();
 
+// background
+static FEHImage backgroundImage("assets/background_dark.png");
+static int backgroundSpriteSize = 32;
+
 // navigation
 static void backToMainMenu();
 static void gotoStatsMenu();
@@ -315,6 +319,7 @@ int main() {
   // main loop
   while (true) {
     LCD.Clear();
+    tick_background();
     // freezes the game if in the chest or face menu
     bool frozen = (currentMenu == &chestMenu || currentMenu == &faceMenu);
 
@@ -330,7 +335,11 @@ int main() {
       for (Chest &chest : chests) {
         chest.draw(chestImage);
       }
-      ground.update();
+      if (ground.update()) {
+        for (Chest &c : chests) {
+          c.moveUp(CELL_SIZE);
+        }
+      }
       ground.draw();
       if (!frozen) {
         tick_dice();
@@ -359,7 +368,11 @@ int main() {
  * updates background sprites, this should be called before any other sprite updates so layers layer correctly
  */
 void tick_background() {
-
+  for (int row = 0; row < LCD_HEIGHT; row += backgroundSpriteSize) {
+    for (int col = 0; col < LCD_WIDTH; col+= backgroundSpriteSize) {
+      backgroundImage.Draw(col, row);
+    }
+  }
 }
 
 /**
@@ -541,7 +554,7 @@ void tick_dice() {
 void startRun() {
   stats.startRun();
   die.reset();
-  ground = Ground();
+  ground.reset();
   diceLeft = playerStats.starterDicePerRun();
   leftoverVoxels = 0;
   runEndTimer = 0;

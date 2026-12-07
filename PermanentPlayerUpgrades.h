@@ -1,6 +1,6 @@
 #pragma once
 
-static const int MAX_UPGRADE_LEVEL = 10;
+static const int MAX_UPGRADE_LEVEL = 15;
 
 struct PermanentPlayerUpgrades {
     int damagePerPipsLevel;
@@ -17,7 +17,7 @@ struct PermanentPlayerUpgrades {
     }
 
     int starterDicePerRun() {
-        return 10 + 1 * starterDicePerRunLevel;
+        return 20 + 1 * starterDicePerRunLevel;
     }
 
     static int upgradeCost(int level) {

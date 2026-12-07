@@ -60,6 +60,21 @@ Ground::Ground() : health(COLS * ROWS, 0) {
     }
 }
 
+void Ground::reset() {
+    removeColliders(colliders);
+    colliders.clear();
+    debris.clear();
+
+    std::fill(health.begin(), health.end(), 0);
+    for (int row = GROUND_TOP / CELL_SIZE; row < ROWS; ++row) {
+        for (int col = 0; col < COLS; ++col) {
+            cell(col, row) = START_HEALTH;
+        }
+    }
+    textureGenerated = false; // fresh texture next run
+    dirty = true;
+}
+
 int &Ground::cell(const int col, const int row) {
     return health[row * COLS + col];
 }
@@ -134,19 +149,22 @@ void Ground::rebuild() {
     dirty = false;
 }
 
-void Ground::update() {
+bool Ground::update() {
+    bool result = false;
     if (!textureGenerated) {
         generateRandom();
         textureGenerated = true;
     }
     tickDebris();
     // one row per tick, so clearing several rows makes the ground rise smoothly instead of jumping
-    if (surfaceCleared()) {
+    if (layerCleared()) {
         shiftUp();
+        result = true;
     }
     if (dirty) {
         rebuild();
     }
+    return result;
 }
 
 void Ground::tickDebris() {
@@ -255,11 +273,13 @@ int Ground::damage(const Vector2d center, const float radius, const int amount) 
     return voxelsDestroyed;
 }
 
+
+
 // texture gen
 void Ground::generateRandom() {
     for (int y = 0; y < TEXTURE_HEIGHT; y++) {
         for (int x = 0; x < TEXTURE_WIDTH; x++) {
-            textureArray[y][x] = rand();
+            textureArray[y][x] = Random.RandInt();
         }
     }
 }
@@ -274,7 +294,7 @@ void Ground::updateRandom(int rows) {
 
     for (int y = TEXTURE_HEIGHT - rows; y < TEXTURE_HEIGHT; ++y) {
         for (int x = 0; x < TEXTURE_WIDTH; x++) {
-            textureArray[y][x] = rand();
+            textureArray[y][x] = Random.RandInt();
         }
     }
 }
@@ -286,7 +306,7 @@ unsigned int Ground::convertIntToGrayscaleColor(const int value) {
 }
 
 unsigned int Ground::pixelColor(const int x, const int y, const int cellHealth) const {
-    const unsigned int color = convertIntToGrayscaleColor(textureArray[y][x]);
+    const unsigned int color = convertIntToGrayscaleColor(textureArray[y / TEXTURE_PIXEL_SIZE][x / TEXTURE_PIXEL_SIZE]);
     const float healthFraction = std::min(1.0f, static_cast<float>(cellHealth) / START_HEALTH);
     const float brightness = DAMAGED_BRIGHTNESS + (1 - DAMAGED_BRIGHTNESS) * healthFraction;
     auto channel = [&](const int shift) {
@@ -295,22 +315,27 @@ unsigned int Ground::pixelColor(const int x, const int y, const int cellHealth) 
     return channel(16) | channel(8) | channel(0);
 }
 
-bool Ground::surfaceCleared() const {
-    const int surfaceRow = GROUND_TOP / CELL_SIZE;
-    int solidCells = 0;
-    for (int col = 0; col < COLS; ++col) {
-        if (cell(col, surfaceRow) > 0) {
-            ++solidCells;
+bool Ground::layerCleared() const {
+    // checks every row from the surface down, so we don't get ridges that never get pushed up
+    for (int row = GROUND_TOP / CELL_SIZE; row < ROWS; ++row) {
+        int solidCells = 0;
+        for (int col = 0; col < COLS; ++col) {
+            if (cell(col, row) > 0) {
+                ++solidCells;
+            }
+        }
+        if (solidCells <= COLS * SURFACE_CLEAR_FRACTION) {
+            return true;
         }
     }
-    return solidCells <= COLS * SURFACE_CLEAR_FRACTION;
+    return false;
 }
 
 void Ground::shiftUp() {
     // the top row falls off the top of the grid, a fresh full-health row comes in at the bottom
     std::move(health.begin() + COLS, health.end(), health.begin());
     std::fill(health.end() - COLS, health.end(), START_HEALTH);
-    updateRandom(CELL_SIZE);
+    updateRandom(CELL_SIZE / TEXTURE_PIXEL_SIZE);
 
     // debris rides along so resting pieces stay on the ground
     for (const auto &piece : debris) {

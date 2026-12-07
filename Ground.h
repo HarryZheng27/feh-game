@@ -28,20 +28,25 @@ static constexpr float DEBRIS_SIDE_BIAS = 1.5f;//how much offset affects debris 
 static constexpr float BOUNCINESS = 0.5f;
 static constexpr  float FRICTION = 0.6f;
 
-// once the surface row (the one at GROUND_TOP) has this fraction of its cells or less left, everything shifts up
-// a row and a fresh row is generated at the bottom
+// once the surface row (the one at GROUND_TOP) or any row below it has this fraction of its cells or less left,
+// everything shifts up a row and a fresh row is generated at the bottom
 static constexpr float SURFACE_CLEAR_FRACTION = 0.1f;
 
-// texture, one value per pixel of the grida
-static constexpr int TEXTURE_WIDTH = COLS * CELL_SIZE;
-static constexpr int TEXTURE_HEIGHT = ROWS * CELL_SIZE;
-static constexpr int TEXTURE_MIN_GRAY = 70;  // 0-255, darkest a texture pixel can be
-static constexpr int TEXTURE_MAX_GRAY = 150; // 0-255, lightest a texture pixel can be
+// texture, one value per TEXTURE_PIXEL_SIZE x TEXTURE_PIXEL_SIZE block of screen pixels in the grid
+static constexpr int TEXTURE_PIXEL_SIZE = 2;
+static_assert(CELL_SIZE % TEXTURE_PIXEL_SIZE == 0, "shifting the ground up a cell must move a whole number of texture rows");
+static constexpr int TEXTURE_WIDTH = COLS * CELL_SIZE / TEXTURE_PIXEL_SIZE;
+static constexpr int TEXTURE_HEIGHT = ROWS * CELL_SIZE / TEXTURE_PIXEL_SIZE;
+static constexpr int TEXTURE_MIN_GRAY = 50;  // 0-255, darkest a texture pixel can be
+static constexpr int TEXTURE_MAX_GRAY = 125; // 0-255, lightest a texture pixel can be
 static constexpr float DAMAGED_BRIGHTNESS = 0.45f; // how bright a nearly dead cell is, full health is 1
 
 struct Debris {
     Debris(Vector2d pos, Vector2d velocity, int health, unsigned int color);
     ~Debris(); // destructor
+    /**
+     * ensure uncopyable
+     */
     Debris(const Debris &) = delete;
     Debris &operator=(const Debris &) = delete;
 
@@ -57,19 +62,32 @@ class Ground {
 public:
     Ground();
 
+    /**
+     * ensure uncopyable
+     */
+    Ground(const Ground &) = delete;
+    Ground &operator=(const Ground &) = delete;
+
+    /**
+     * removes this ground's colliders and debris from gameplay and restores a fresh, full-health ground
+     */
+    void reset();
+
     int damage(Vector2d center, float radius, int amount);
 
     bool isSolid(int x, int y) const;
 
-    void update();
+    bool update();
     void draw() const;
 
 private:
     void generateRandom();
 
+
+
     /**
      * moves the entire texture array up by rows and regenerates the bottom
-     * @param rows how many rows to move up by
+     * @param rows how many texture rows (not screen pixels) to move up by
      */
     void updateRandom(int rows);
 
@@ -81,9 +99,9 @@ private:
     unsigned int pixelColor(int x, int y, int cellHealth) const;
 
     /**
-     * @return whether the surface row is cleared enough to shift everything up
+     * @return whether the surface row or any row below it is cleared enough to shift everything up
      */
-    bool surfaceCleared() const;
+    bool layerCleared() const;
 
     /**
      * moves the ground, its texture and debris up a row and generates a new row at the bottom

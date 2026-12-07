@@ -12,6 +12,7 @@ class Chest {
         Chest(int left, int top);
         void draw(FEHImage &image);
         bool tryOpen(Ground &ground);
+        void moveUp(int distance);
     private:
         int left;
         int top;

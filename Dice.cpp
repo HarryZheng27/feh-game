@@ -42,6 +42,10 @@ static std::vector<RenderedFeature> dotsFor(const int count) {
         spots.push_back({-s, 0}); // 6 has the left and right middle dots
         spots.push_back({s, 0});
     }
+    if (count >= 8) {
+        spots.push_back({0, -s}); // 8 has the top and bottom middle dots
+        spots.push_back({0, s});
+    }
 
     std::vector<RenderedFeature> dots;
     for (const Vector2d &spot : spots) {

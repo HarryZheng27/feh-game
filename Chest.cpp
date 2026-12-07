@@ -30,3 +30,7 @@ bool Chest::tryOpen(Ground &ground) {
         return true;
     }
 }
+
+void Chest::moveUp(int distance) {
+    this->top -= distance;
+}
