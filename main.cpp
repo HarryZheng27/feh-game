@@ -97,7 +97,7 @@ static void tick_dice();
 PermanentPlayerUpgrades playerStats = {0, 0, 0, 0};
 static PlayerUpgrades runUpgrades;
 
-static FEHImage chestImage;
+static FEHImage chestImages[CHEST_FRAMES];
 static FEHImage pipImages[MAX_PIPS];
 
 // methods
@@ -153,6 +153,7 @@ static void resumeRun();
 static void pickFace(int face);
 static void drawFacePips();
 static void addChest(int minTop, int maxTop);
+static bool chestBusy();
 
 // stats
 static Stats stats;
@@ -282,7 +283,10 @@ static void buildFacesMenu() {
 
 // helpers
 static void loadImages() {
-  chestImage.Open("assets/Chests_01.png");
+  for (int i = 0; i < CHEST_FRAMES; i++) {
+    std::string path = "assets/Chests_0" + std::to_string(i + 1) + ".png";
+    chestImages[i].Open(path.c_str());
+  }
   for (int i = 0; i < MAX_PIPS; i++) {
     std::string path = "DicePipsPNG/pip" + std::to_string(i + 1) + ".png";
     pipImages[i].Open(path.c_str());
@@ -341,7 +345,7 @@ int main() {
 
     if (currentGameState == &gameplay) {
       for (Chest &chest : chests) {
-        chest.draw(chestImage);
+        chest.draw(chestImages);
       }
       if (!hitStopping) {
         if (ground.update()) {
@@ -519,6 +523,18 @@ void resetProgress() {
 // run
 
 void tick_dice() {
+  bool chestOpening = false;
+  for (Chest &chest : chests) {
+    chest.tick();
+    if (chest.isOpening()) {
+        chestOpening = true;
+      }
+    }
+    if (!chestOpening && pendingChests >0) {
+       pendingChests--;
+       offerUpgrade();
+       return;
+     }
   if (die) {
     die->tick();
     if (die->getPos().y > LCD_HEIGHT + 50) {
@@ -560,19 +576,10 @@ void tick_dice() {
             stats.recordChest();
           }
         }
-        if (pendingChests > 0) {
-          pendingChests--;
-          offerUpgrade();
-        }
-
-
-
       }
-
-
     }
   }
-  if (!die && diceLeft == 0) {
+  if (!die && diceLeft == 0 && pendingChests == 0 && !chestOpening) {
     runEndTimer++;
     if (runEndTimer >= RUN_END_TICKS) {
       saveGame(playerStats, stats);
@@ -598,8 +605,20 @@ void startRun() {
   gotogameMenu();
 }
 
+bool chestBusy() {
+  if (pendingChests > 0) {
+    return true;
+  }
+  for (Chest &chest : chests) {
+    if (chest.isOpening()) {
+      return true;
+    }
+  }
+  return false;
+}
+
 void spawnDie(float x) {
-  if (die || diceLeft <= 0 || x < DROP_MIN_X - 15 || x > DROP_MAX_X + 15) {
+  if (die || diceLeft <= 0 || x < DROP_MIN_X - 15 || x > DROP_MAX_X + 15 || chestBusy()) {
     return;
   }
   x = std::max(DROP_MIN_X, std::min(x, DROP_MAX_X));
