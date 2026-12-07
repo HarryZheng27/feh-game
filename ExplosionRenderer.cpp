@@ -1,5 +1,6 @@
 #include <ExplosionRenderer.h>
 #include <FEHImages.h>
+#include "globals.h"
 
 static constexpr int FRAME_DELAY = 3;
 static constexpr int SPRITE_SIZE = 32;
@@ -44,7 +45,7 @@ void ExplosionRenderer::tick() {
         return;
     }
 
-    activeImages[animationCount].Draw(position.x, position.y);
+    activeImages[animationCount].Draw(position.x + shakeOffsetX, position.y + shakeOffsetY);
     if (++frameCount >= FRAME_DELAY) {
         frameCount = 0;
         if (++animationCount >= activeImages.size()) {

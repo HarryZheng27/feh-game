@@ -1,11 +1,14 @@
 #pragma once
+#include <cmath>
 
-static const int MAX_UPGRADE_LEVEL = 15;
+static const int MAX_UPGRADE_LEVEL = 30;
+
 
 struct PermanentPlayerUpgrades {
     int damagePerPipsLevel;
     int explosionRadiusLevel;
     int starterDicePerRunLevel;
+    int coinMultiplierLevel;
     int coins;
 
     int damagePerPip() {
@@ -20,15 +23,24 @@ struct PermanentPlayerUpgrades {
         return 20 + 1 * starterDicePerRunLevel;
     }
 
+    int coinMultiplier() {
+        return 1+coinMultiplierLevel;
+    }
+
     static int upgradeCost(int level) {
         return 100 * (level + 1);
     }
 
-    bool buy(int &level) {
-        if (level >= MAX_UPGRADE_LEVEL || coins < upgradeCost(level)) {
+    static int upgradeMultiplierCost(int level) {
+        return static_cast<int>(750*pow(1.75, level));
+    }
+
+    bool buy(int &level, bool isMultiplier) {
+        int cost = isMultiplier ? upgradeMultiplierCost(level) : upgradeCost(level);
+        if (level >= MAX_UPGRADE_LEVEL || coins < cost) {
             return false;
         }
-        coins -= upgradeCost(level);
+        coins -= cost;
         level++;
         return true;
     }

@@ -12,6 +12,11 @@ static const unsigned int FACE_COLOR = WHITE;
 static const float DOT_SPACING = 5.0; //how far away dots are from center
 static const int TICKS_PER_FACE = 9; // how fast the faces flicker while the die is rolling
 
+// fuse blinking
+static const unsigned int FUSE_COLOR = 0xFF3030;
+static const int SLOWEST_BLINK_TICKS = 12; // ticks between blinks when the fuse is first lit
+static const int FASTEST_BLINK_TICKS = 2;  // ticks between blinks right before it explodes
+
 /**
  * the dot texture, loaded once and shared by every die
  */
@@ -84,6 +89,15 @@ void Dice::tick() {
     if (rolling && ++faceTicks >= TICKS_PER_FACE) {
         showFace((shownFace + 1) % 6); // flicker through faces until it lands
     }
+    if (fuseTicks > 0) {
+        // blink time shrinks from slowest to fastest as fuse runs out
+        const int blinkTicks = FASTEST_BLINK_TICKS + (SLOWEST_BLINK_TICKS - FASTEST_BLINK_TICKS) * fuseTicks / fuseLength;
+        if (++ticksSinceBlink >= blinkTicks) {
+            ticksSinceBlink = 0;
+            blinkOn = !blinkOn;
+            renderer.setColor(blinkOn ? FUSE_COLOR : FACE_COLOR);
+        }
+    }
     renderer.tick();
     if (rolling) {
         // magic number; i have no idea why 5.9 is the number that works it just is don't ask, fix when collision is fixed 
@@ -131,6 +145,9 @@ bool Dice::isExploded() {
 
 void Dice::lightFuse(int ticks) {
     fuseTicks = ticks;
+    fuseLength = ticks;
+    ticksSinceBlink = 0;
+    blinkOn = false;
 }
 
 bool Dice::fuseFinished() {

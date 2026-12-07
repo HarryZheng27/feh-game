@@ -40,6 +40,12 @@ class Dice {
         bool rolling = false;
         bool exploded;
         int fuseTicks = -1;
+        // how long, in ticks, has it been since fuse was lit
+        int fuseLength = 0;
+
+        int ticksSinceBlink = 0;
+
+        bool blinkOn = false;
         int lastRoll;
         // index into faces of the face being drawn
         int shownFace = 0;

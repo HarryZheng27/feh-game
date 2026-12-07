@@ -27,3 +27,7 @@ extern GameState upgrade;
 extern GameState prestigeUpgrade;
 extern GameState menus;
 extern GameState *currentGameState;
+
+// screen shake, added to everything drawn in the game world so the screen can shake, the UI doesn't use it
+extern int shakeOffsetX;
+extern int shakeOffsetY;

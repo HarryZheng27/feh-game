@@ -9,6 +9,8 @@
 #include <cmath>
 #include <limits>
 
+#include "globals.h"
+
 BoxRenderer::BoxRenderer(const RectangleCollider &collider) : collider(&collider) {
     renderType = RendererType::DEFAULT;
 }
@@ -30,7 +32,11 @@ BoxRenderer::BoxRenderer(const RectangleCollider &collider, unsigned int color, 
 }
 
 void BoxRenderer::drawRectangle() const {
-    const std::array<Vector2d, 4> points = collider->getPoints();
+    std::array<Vector2d, 4> points = collider->getPoints();
+    // move with screen shake
+    for (Vector2d &point : points) {
+        point = point.add(Vector2d(shakeOffsetX, shakeOffsetY));
+    }
     // find max and min y coords of current rectangle
     float top = points[0].y, bottom = points[0].y;
     for (const Vector2d &point : points) {
@@ -73,7 +79,7 @@ void BoxRenderer::renderFeatures() const {
         // spin the offset with the box, then move from the sprite's center to its top-left corner for Draw
         const Vector2d center = collider->getPos().add(feature.offset.rotate(collider->getRotation()));
         const Vector2d topLeft = center.subtract(feature.spriteSize.scale(0.5f));
-        feature.sprite.Draw(static_cast<int>(std::lround(topLeft.x)), static_cast<int>(std::lround(topLeft.y)));
+        feature.sprite.Draw(static_cast<int>(std::lround(topLeft.x)) + shakeOffsetX, static_cast<int>(std::lround(topLeft.y)) + shakeOffsetY);
     }
 }
 
@@ -89,8 +95,8 @@ void BoxRenderer::tick() {
     // sprites are drawn from the top-left corner, collider pos is the center and size is half-extents
     const Vector2d pos = collider->getPos();
     const Vector2d size = collider->getSize();
-    const int left = static_cast<int>(pos.x - size.x);
-    const int top = static_cast<int>(pos.y - size.y);
+    const int left = static_cast<int>(pos.x - size.x) + shakeOffsetX;
+    const int top = static_cast<int>(pos.y - size.y) + shakeOffsetY;
 
     switch (renderType) {
         case RendererType::DEFAULT:

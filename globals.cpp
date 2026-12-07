@@ -9,3 +9,6 @@ GameState upgrade;
 GameState prestigeUpgrade;
 GameState menus;
 GameState *currentGameState;
+
+int shakeOffsetX = 0;
+int shakeOffsetY = 0;

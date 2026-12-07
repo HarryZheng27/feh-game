@@ -21,13 +21,14 @@
 #include "Dice.h"
 #include "Stats.h"
 #include "Save.h"
+#include "Effects.h"
 
 struct Menu {
   std::vector<UIelement *> UIelements;
 };
 
 // constants
-static const int FUSE_TICKS = 10;
+static const int FUSE_TICKS = 50;
 static const int EXPLOSION_SIZE = 32; //sprite size, NOT destruction size
 static const float DROP_Y = 50;
 static const float DROP_MIN_X = 81;
@@ -39,7 +40,7 @@ static const int CHEST_TOP = LCD_HEIGHT - CHEST_HEIGHT; // temporary until groun
 
 // chest/net popup and upgrades
 static const int EXTRA_DICE_AMOUNT = 3;
-static const int PIP_DOWN_DICE = 2;
+static const int PIP_DOWN_DICE = 5;
 static UIelement *choiceButtons[3];
 static UpgradeType offered[3];
 static UIelement *faceTitle;
@@ -67,6 +68,7 @@ static UIelement *diceLabel;
 static UIelement *damageButton;
 static UIelement *radiusButton;
 static UIelement *diceButton;
+static UIelement *multiplierButton;
 
 static UIelement *blocksStat;
 static UIelement *diceStat;
@@ -82,6 +84,7 @@ static UIelement *pressedElement = nullptr; // element the current press started
 static std::unique_ptr<Dice> die;
 static std::unique_ptr<ExplosionRenderer> expRenderer;
 static Ground ground;
+static Effects effects;
 static std::vector<Chest> chests;
 static int diceLeft = 0;
 static int leftoverVoxels = 0;
@@ -140,6 +143,7 @@ static void refreshShop();
 static void buyDamage();
 static void buyRadius();
 static void buyDice();
+static void buyCoinMultiplier();
 
 // chest
 static void offerUpgrade();
@@ -244,14 +248,16 @@ static void buildShopMenu() {
   UIelement *backButton = new UIelement(BLACK, WHITE, "Back", 40 ,  15, 80, 30, backToMainMenu);
   shopMenu.UIelements.push_back(backButton);
   coinsLabel = new UIelement(BLACK, WHITE, "", LCD_WIDTH / 2, 15, 150, 30 ,nullptr);
-  damageButton = new UIelement(BLACK, WHITE, "", LCD_WIDTH / 2, LCD_HEIGHT / 12 * 4, 260, 30 , buyDamage);
-  radiusButton = new UIelement(BLACK, WHITE, "", LCD_WIDTH / 2, LCD_HEIGHT / 12 * 6, 260, 30 , buyRadius);
-  diceButton = new UIelement(BLACK, WHITE, "", LCD_WIDTH / 2, LCD_HEIGHT / 12 * 8, 260, 30 , buyDice);
-  UIelement *shopPlay = new UIelement(BLACK, WHITE, "Play", LCD_WIDTH / 2, LCD_HEIGHT / 12 * 10, 100, 30, startRun);
+  damageButton = new UIelement(BLACK, WHITE, "", LCD_WIDTH / 2, LCD_HEIGHT / 12 * 3, 260, 30 , buyDamage);
+  radiusButton = new UIelement(BLACK, WHITE, "", LCD_WIDTH / 2, LCD_HEIGHT / 12 * 5, 260, 30 , buyRadius);
+  diceButton = new UIelement(BLACK, WHITE, "", LCD_WIDTH / 2, LCD_HEIGHT / 12 * 7, 260, 30 , buyDice);
+  multiplierButton = new UIelement(BLACK, WHITE, "", LCD_WIDTH / 2, LCD_HEIGHT / 12 * 9, 260, 30 , buyCoinMultiplier);
+  UIelement *shopPlay = new UIelement(BLACK, WHITE, "Play", LCD_WIDTH / 2, LCD_HEIGHT / 12 * 11, 100, 30, startRun);
   shopMenu.UIelements.push_back(coinsLabel);
   shopMenu.UIelements.push_back(damageButton);
   shopMenu.UIelements.push_back(radiusButton);
   shopMenu.UIelements.push_back(diceButton);
+  shopMenu.UIelements.push_back(multiplierButton);
   shopMenu.UIelements.push_back(shopPlay);
 }
 
@@ -285,11 +291,7 @@ static void buildWalls() {
   gameplay.renderers.push_back(std::make_unique<BoxRenderer>(*gameplay.colliders.back(), SILVER));
   gameplay.colliders.push_back(std::make_unique<RectangleCollider>(Vector2d(10, LCD_HEIGHT/2), Vector2d(LCD_WIDTH * (4/5.0f), LCD_HEIGHT/2), nullptr, 0, 0, 0));
   gameplay.renderers.push_back(std::make_unique<BoxRenderer>(*gameplay.colliders.back(), SILVER));
-  gameplay.colliders.push_back(std::make_unique<RectangleCollider>(Vector2d(LCD_WIDTH/2, 100), Vector2d(LCD_WIDTH/2, LCD_HEIGHT + 80), nullptr, 0, 0, 0));
-  gameplay.renderers.push_back(std::make_unique<BoxRenderer>(*gameplay.colliders.back(), SILVER));
-
-
-  gameplay.colliders.push_back(std::make_unique<RectangleCollider>(Vector2d(LCD_WIDTH/2, 100), Vector2d(LCD_WIDTH/2, LCD_HEIGHT + 80), nullptr, 0, 0, 0));
+  gameplay.colliders.push_back(std::make_unique<RectangleCollider>(Vector2d(LCD_WIDTH/2, 100), Vector2d(LCD_WIDTH/2, LCD_HEIGHT + 100), nullptr, 0, 0, 0));
   gameplay.renderers.push_back(std::make_unique<BoxRenderer>(*gameplay.colliders.back(), SILVER));
 }
 
@@ -323,7 +325,9 @@ int main() {
     // freezes the game if in the chest or face menu
     bool frozen = (currentMenu == &chestMenu || currentMenu == &faceMenu);
 
-    if (!frozen) {
+    bool hitStopping = effects.hitStopping();
+
+    if (!frozen && !hitStopping) {
       // the physics object owns position/rotation, the collider copies them every tick
       tick_collisions();
       tick_physics();
@@ -335,15 +339,18 @@ int main() {
       for (Chest &chest : chests) {
         chest.draw(chestImage);
       }
-      if (ground.update()) {
-        for (Chest &c : chests) {
-          c.moveUp(CELL_SIZE);
+      if (!hitStopping) {
+        if (ground.update()) {
+          for (Chest &c : chests) {
+            c.moveUp(CELL_SIZE);
+          }
         }
       }
       ground.draw();
-      if (!frozen) {
+      if (!frozen && !hitStopping) {
         tick_dice();
       }
+      tick_particles();
     }
 
     tick_UI();
@@ -388,7 +395,10 @@ void tick_foreground() {
  * the top layer of rendering
  */
 void tick_particles() {
-
+  // effects keep going during hit stop, so the flash and shockwave play while everything else is paused
+  expRenderer->tick();
+  effects.draw();
+  effects.tick();
 }
 
 /**
@@ -515,11 +525,21 @@ void tick_dice() {
         }
         stats.recordBlocks(vDestroyed);
         leftoverVoxels += vDestroyed;
-        playerStats.coins += leftoverVoxels / VOXELS_PER_COIN;
+        int coinsEarned = leftoverVoxels / VOXELS_PER_COIN * playerStats.coinMultiplier();
+        playerStats.coins += coinsEarned;
         leftoverVoxels %= VOXELS_PER_COIN;
         std::cout << "Coins: " << playerStats.coins << std::endl;
         die->explode(EXPLOSION_SIZE);
         expRenderer->create(EXPLOSION_SIZE, die->getPos());
+        effects.explode(die->getPos(), radius, roll);
+        // floating text for what the blast got you, coins go under the block count
+        if (vDestroyed > 0) {
+          effects.popup(die->getPos(), "+" + std::to_string(vDestroyed + leftoverVoxels), WHITE);
+        }
+        if (coinsEarned > 0) {
+          Vector2d coinsPos = die->getPos().add(Vector2d(0, POPUP_LINE_SPACING));
+          effects.popup(coinsPos, "+" + std::to_string(coinsEarned) + " coins", GOLD);
+        }
         die.reset();
         for (Chest &chest : chests) {
           if (chest.tryOpen(ground)) {
@@ -539,7 +559,6 @@ void tick_dice() {
 
     }
   }
-  expRenderer->tick();
   if (!die && diceLeft == 0) {
     runEndTimer++;
     if (runEndTimer >= RUN_END_TICKS) {
@@ -555,6 +574,7 @@ void startRun() {
   stats.startRun();
   die.reset();
   ground.reset();
+  effects.clear();
   diceLeft = playerStats.starterDicePerRun();
   leftoverVoxels = 0;
   runEndTimer = 0;
@@ -588,7 +608,11 @@ static std::string upgradeLabel(const std::string &name, int level) {
   if (level >= MAX_UPGRADE_LEVEL) {
     price = "MAX";
   } else {
-    price = std::to_string(PermanentPlayerUpgrades::upgradeCost(level));
+    if (name == "Coins") {
+      price = std::to_string(PermanentPlayerUpgrades::upgradeMultiplierCost(level));
+    }else {
+      price = std::to_string(PermanentPlayerUpgrades::upgradeCost(level));
+    }
   }
   return name + " Lv " + std::to_string(level) + "   " + price;
 }
@@ -598,22 +622,29 @@ void refreshShop() {
   damageButton->SetText(upgradeLabel("Damage", playerStats.damagePerPipsLevel));
   radiusButton->SetText(upgradeLabel("Radius", playerStats.explosionRadiusLevel));
   diceButton->SetText(upgradeLabel("Dice", playerStats.starterDicePerRunLevel));
+  multiplierButton->SetText(upgradeLabel("Coins", playerStats.coinMultiplierLevel));
 }
 
 void buyDamage() {
-  playerStats.buy(playerStats.damagePerPipsLevel);
+  playerStats.buy(playerStats.damagePerPipsLevel, false);
   saveGame(playerStats, stats);
   refreshShop();
 }
 
 void buyRadius() {
-  playerStats.buy(playerStats.explosionRadiusLevel);
+  playerStats.buy(playerStats.explosionRadiusLevel, false);
   saveGame(playerStats, stats);
   refreshShop();
 }
 
 void buyDice() {
-  playerStats.buy(playerStats.starterDicePerRunLevel);
+  playerStats.buy(playerStats.starterDicePerRunLevel, false);
+  saveGame(playerStats, stats);
+  refreshShop();
+}
+
+void buyCoinMultiplier() {
+  playerStats.buy(playerStats.coinMultiplierLevel, true);
   saveGame(playerStats, stats);
   refreshShop();
 }

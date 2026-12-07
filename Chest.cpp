@@ -1,4 +1,5 @@
 #include "Chest.h"
+#include "globals.h"
 
 Chest::Chest(int iLeft, int iTop) {
     left = iLeft;
@@ -7,7 +8,7 @@ Chest::Chest(int iLeft, int iTop) {
 
 void Chest::draw(FEHImage &image) {
     if (!opened) {
-        image.Draw(left - CHEST_OFFSET_X, top - CHEST_OFFSET_Y);
+        image.Draw(left - CHEST_OFFSET_X + shakeOffsetX, top - CHEST_OFFSET_Y + shakeOffsetY);
     }
 }
 

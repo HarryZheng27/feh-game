@@ -14,8 +14,8 @@ struct UpgradeInfo {
 };
 
 static const UpgradeInfo UPGRADE_INFO[UPGRADE_COUNT] {
-    {"+3 Dice", ""}, {"Pip Up a face", ""}, {"Pip Down, +2 dice", ""}, 
-    {"1: Refund the die", "SE"}, {"3: Double damage", "L3"}, {"Odd: 1.5x radius", "OD"},
+    {"+3 Dice", ""}, {"Pip Up a face", ""}, {"Pip Down, +5 dice", ""},
+    {"1: Refund the die", "SE"}, {"3: Triple damage", "L3"}, {"Odd: 1.5x radius", "OD"},
     {"Even: 2x damage", "EV"}
 };
 
@@ -66,7 +66,7 @@ struct PlayerUpgrades {
     float damageMultiplier(int roll) {
         float multiplier = 1;
         if (has(LUCKY_THREES_UPGRADE) && roll == 3) {
-            multiplier *= 2;
+            multiplier *= 3;
         }
         if (has(EVEN_STEVEN_UPGRADE) && roll % 2 == 0) {
             multiplier *= 2;

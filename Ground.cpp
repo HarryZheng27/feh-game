@@ -168,8 +168,8 @@ bool Ground::update() {
 }
 
 void Ground::tickDebris() {
-    for (auto it = debris.begin(); it != debris.end();) {
-        Debris &piece = **it;
+    for (auto item = debris.begin(); item != debris.end();) {
+        Debris &piece = **item;
         piece.physics.tick();
 
         bool remove = false;
@@ -179,11 +179,13 @@ void Ground::tickDebris() {
             const bool slow = piece.physics.getVelocity().getMagnitude() < DEBRIS_REST_SPEED;
             piece.restTicks = slow ? piece.restTicks + 1 : 0;
             if (piece.restTicks >= REST_TICKS_TO_SETTLE) {
-                settle(piece);
+                if (piece.health > 0) {
+                    settle(piece);
+                }
                 remove = true;
             }
         }
-        it = remove ? debris.erase(it) : it + 1;
+        item = remove ? debris.erase(item) : item + 1;
     }
 }
 
@@ -213,8 +215,15 @@ void Ground::draw() const {
             }
             for (int y = row * CELL_SIZE; y < (row + 1) * CELL_SIZE; ++y) {
                 for (int x = col * CELL_SIZE; x < (col + 1) * CELL_SIZE; ++x) {
+                    // move with the screen shake
+                    const int screenX = GRID_LEFT + x + shakeOffsetX;
+                    const int screenY = y + shakeOffsetY;
+                    // skip pixels shaken off screen, DrawPixel would wrap them around to the other side
+                    if (screenX < 0 || screenX >= LCD_WIDTH || screenY < 0 || screenY >= LCD_HEIGHT) {
+                        continue;
+                    }
                     LCD.SetFontColor(pixelColor(x, y, cellHealth));
-                    LCD.DrawPixel(GRID_LEFT + x, y);
+                    LCD.DrawPixel(screenX, screenY);
                 }
             }
         }
@@ -222,6 +231,19 @@ void Ground::draw() const {
     for (const auto &piece : debris) {
         piece->renderer.tick();
     }
+}
+
+void Ground::launchDebris(const Vector2d position, const Vector2d offset, const float strength, const float radius,
+                          const int health, const unsigned int color) {
+    // random up speed
+    const float upSpeed = (3 + 12 * strength) * randomBetween(0.8f, 1.2f);
+    // side speed is offset + random value
+    const float lean = offset.x / radius * DEBRIS_SIDE_BIAS + randomBetween(-1, 1);
+    // clamp side speed so we don't just hit the side wall
+    const float sideSpeed = std::max(-DEBRIS_MAX_SIDE_SPEED, std::min(DEBRIS_MAX_SIDE_SPEED, lean * DEBRIS_SIDE_SPEED));
+    const Vector2d velocity(sideSpeed, -upSpeed);
+    debris.push_back(std::make_unique<Debris>(position, velocity, health, color));
+    debris.back()->physics.setAngularVelocity(randomBetween(-0.3f, 0.3f));
 }
 
 int Ground::damage(const Vector2d center, const float radius, const int amount) {
@@ -250,19 +272,14 @@ int Ground::damage(const Vector2d center, const float radius, const int amount) 
             voxelsDestroyed++;
             dirty = true;
 
-            if (cellHealth > 0 && cellHealth <= LOOSE_HEALTH && debris.size() < MAX_DEBRIS) {
-                // random up speed
-                const float upSpeed = (3 + 12 * strength) * randomBetween(0.8f, 1.2f);
-                // side speed is offset + random value
-                const float lean = offset.x / radius * DEBRIS_SIDE_BIAS + randomBetween(-1, 1);
-                // clamp side speed so we don't just hit the side wall
-                const float sideSpeed = std::max(-DEBRIS_MAX_SIDE_SPEED, std::min(DEBRIS_MAX_SIDE_SPEED, lean * DEBRIS_SIDE_SPEED));
-                const Vector2d velocity(sideSpeed, -upSpeed);
-                // debris is one solid color, so it takes the color from the middle of its cell
-                const unsigned int color = pixelColor(col * CELL_SIZE + CELL_SIZE / 2, row * CELL_SIZE + CELL_SIZE / 2, cellHealth);
-                debris.push_back(std::make_unique<Debris>(position, velocity, cellHealth, color));
-                debris.back()->physics.setAngularVelocity(randomBetween(-0.3f, 0.3f));
-                cellHealth = 0;
+            // debris is one solid color, so it takes the color from the middle of its cell
+            const int middleX = col * CELL_SIZE + CELL_SIZE / 2;
+            const int middleY = row * CELL_SIZE + CELL_SIZE / 2;
+
+            if (cellHealth <= 0 && debris.size() < MAX_DEBRIS && randomBetween(0, 1) < DESTROYED_DEBRIS_CHANCE) {
+                // some fully destroyed cells get thrown too, so bigger blasts throw more rock instead of less,
+                // they have no health so they disappear when they land instead of settling back into the ground
+                launchDebris(position, offset, strength, radius, 0, pixelColor(middleX, middleY, 16));
             }
         }
     }
@@ -276,16 +293,73 @@ int Ground::damage(const Vector2d center, const float radius, const int amount) 
 
 
 // texture gen
+
+/**
+ * @return bilinear interpolation
+ */
+static float lerp(const float a, const float b, const float t) {
+    return a + (b - a) * t;
+}
+
+
+float Ground::noisePoint(const int x, const int y, const int octave) const {
+    const int tableX = (x + octave * 17) % NOISE_TABLE_SIZE;
+    const int tableY = (y + octave * 29) % NOISE_TABLE_SIZE;
+    return noiseTable[tableY][tableX];
+}
+
+float Ground::valueNoise(const float x, const float y, const int octave) const {
+    const int left = static_cast<int>(std::floor(x));
+    const int top = static_cast<int>(std::floor(y));
+    float tx = x - left;
+    float ty = y - top;
+    tx = tx * tx * (3 - 2 * tx);
+    ty = ty * ty * (3 - 2 * ty);
+
+    const float topBlend = lerp(noisePoint(left, top, octave), noisePoint(left + 1, top, octave), tx);
+    const float bottomBlend = lerp(noisePoint(left, top + 1, octave), noisePoint(left + 1, top + 1, octave), tx);
+    return lerp(topBlend, bottomBlend, ty);
+}
+
+unsigned int Ground::stoneColor(const int x, const int worldY) const {
+    // stack a few layers of noise, big blobs first then smaller and weaker ones on top for detail
+    float total = 0;
+    float maxTotal = 0;
+    float strength = 1;
+    float scale = NOISE_SCALE;
+    for (int octave = 0; octave < NOISE_OCTAVES; octave++) {
+        total += valueNoise(x / scale, worldY / scale, octave) * strength;
+        maxTotal += strength;
+        strength /= 2;
+        scale /= 2;
+    }
+    float value = total / maxTotal; // back to 0-1
+
+    value = (value - 0.5f) * NOISE_CONTRAST + 0.5f;
+
+    // snap to a palette color
+    const int index = std::max(0, std::min(STONE_PALETTE_SIZE - 1, static_cast<int>(value * STONE_PALETTE_SIZE)));
+    return STONE_PALETTE[index];
+}
+
 void Ground::generateRandom() {
+    for (int y = 0; y < NOISE_TABLE_SIZE; y++) {
+        for (int x = 0; x < NOISE_TABLE_SIZE; x++) {
+            noiseTable[y][x] = Random.RandInt() / 32766.0f;
+        }
+    }
+    textureRowsShifted = 0;
     for (int y = 0; y < TEXTURE_HEIGHT; y++) {
         for (int x = 0; x < TEXTURE_WIDTH; x++) {
-            textureArray[y][x] = Random.RandInt();
+            textureArray[y][x] = stoneColor(x, y);
         }
     }
 }
 
 void Ground::updateRandom(int rows) {
-    // every row moves up, not just the first few, then the rows left open at the bottom get new noise
+
+    textureRowsShifted += rows;
+    // every row moves up,then the rows left open at the bottom get new noise
     for (int y = 0; y < TEXTURE_HEIGHT - rows; y++) {
         for (int x = 0; x < TEXTURE_WIDTH; x++) {
             textureArray[y][x] = textureArray[y + rows][x];
@@ -294,19 +368,13 @@ void Ground::updateRandom(int rows) {
 
     for (int y = TEXTURE_HEIGHT - rows; y < TEXTURE_HEIGHT; ++y) {
         for (int x = 0; x < TEXTURE_WIDTH; x++) {
-            textureArray[y][x] = Random.RandInt();
+            textureArray[y][x] = stoneColor(x, y + textureRowsShifted);
         }
     }
 }
 
-unsigned int Ground::convertIntToGrayscaleColor(const int value) {
-    // calculate gray value given current random int
-    const unsigned int gray = TEXTURE_MIN_GRAY + value * (TEXTURE_MAX_GRAY - TEXTURE_MIN_GRAY) / RAND_MAX;
-    return gray << 16 | gray << 8 | gray;
-}
-
 unsigned int Ground::pixelColor(const int x, const int y, const int cellHealth) const {
-    const unsigned int color = convertIntToGrayscaleColor(textureArray[y / TEXTURE_PIXEL_SIZE][x / TEXTURE_PIXEL_SIZE]);
+    const unsigned int color = textureArray[y / TEXTURE_PIXEL_SIZE][x / TEXTURE_PIXEL_SIZE];
     const float healthFraction = std::min(1.0f, static_cast<float>(cellHealth) / START_HEALTH);
     const float brightness = DAMAGED_BRIGHTNESS + (1 - DAMAGED_BRIGHTNESS) * healthFraction;
     auto channel = [&](const int shift) {
