@@ -270,6 +270,7 @@ static void buildShopMenu() {
 static void buildChestMenu() {
   chestMenu.UIelements.push_back(new UIelement(BLACK, WHITE, "Chest!", LCD_WIDTH / 2, 30, 150, 30, nullptr));
   for (int i = 0; i < 3; i++) {
+    // each choose button knows its slot and calls chooseUpgrade(slot) when clicked (lambda)
     choiceButtons[i] = new UIelement(BLACK, WHITE, "", LCD_WIDTH / 2, 80 + (45 * i), 300, 30, [i] { chooseUpgrade(i); });
     chestMenu.UIelements.push_back(choiceButtons[i]);
   }
@@ -329,9 +330,12 @@ int main() {
 
   // main loop
   while (true) {
+    // wipes screen so everything can be redrawn
     LCD.Clear();
 
+    // tiles background
     tick_background();
+
     // freezes the game if in the chest or face menu
     bool frozen = (currentMenu == &chestMenu || currentMenu == &faceMenu);
 
@@ -343,17 +347,22 @@ int main() {
       tick_physics();
     }
 
+    // draws the walls
     tick_foreground();
 
+    // draw chests (behind ground)
     if (currentGameState == &gameplay) {
       for (Chest &chest : chests) {
         chest.draw(chestImages);
       }
+
       if (!hitStopping) {
         if (ground.update()) {
           for (Chest &c : chests) {
             c.moveUp(CELL_SIZE);
           }
+
+          // add chests as the ground scrolls up
           scrolledSinceChest += CELL_SIZE;
           if (scrolledSinceChest >= CHEST_SPACING) {
             addChest(LCD_HEIGHT - CHEST_HEIGHT - 10, LCD_HEIGHT - CHEST_HEIGHT);
@@ -361,21 +370,30 @@ int main() {
           }
         }
       }
+
+      // draw the ground
       ground.draw();
+
       if (!frozen && !hitStopping) {
         tick_dice();
       }
+      // effects
       tick_particles();
     }
 
+    // draws menu buttons and handles clicks
     tick_UI();
+
     if (currentMenu == &gameMenu) {
+      // hud is the die faces + coin and upgrade text
       drawHud();
     }
 
     if (currentMenu == &faceMenu) {
       drawFacePips();
     }
+
+    // show the finished frame
     LCD.Update();
 
     // tick length = 1/100 of a second
@@ -470,7 +488,7 @@ void tick_UI() {
     if (released->contains(touchX, touchY)) {
       released->click();
     }
-  } else if (!touching && wasTouching && currentMenu == &gameMenu) {
+  } else if (!touching && wasTouching && currentMenu == &gameMenu) { // only spawns a die if it wasn't on a button
     spawnDie(touchX);
   }
   wasTouching = touching;
@@ -520,42 +538,55 @@ void resetProgress() {
 // run
 
 void tick_dice() {
+  // chest logic
   bool chestOpening = false;
   for (Chest &chest : chests) {
     chest.tick();
     if (chest.isOpening()) {
-        chestOpening = true;
-      }
+      chestOpening = true;
     }
-    if (!chestOpening && pendingChests >0) {
-       pendingChests--;
-       offerUpgrade();
-       return;
-     }
+  }
+  if (!chestOpening && pendingChests >0) {
+    pendingChests--;
+    offerUpgrade();
+    return;
+  }
+
+  // can only be one die at a time
   if (die) {
-    die->tick();
+    die->tick(); // moves and draws
     if (die->getPos().y > LCD_HEIGHT + 50) {
       die.reset(); // fell out of screen
     } else {
+      // once die is at rest, actually decide on a roll and start its fuse
       if (die->atRest()) {
         die->roll();
         die->lightFuse(FUSE_TICKS);
       }
+      // once the fuse is finished (the explosion)
       if (die->fuseFinished()) {
+        // gets the last roll (needs to persist between ticks of the loop)
         int roll = die->getLastRoll();
+        // calculate damage and radius from the roll and upgrades
         int damage = roll * playerStats.damagePerPip() * runUpgrades.damageMultiplier(roll);
         float radius = playerStats.blastRadius() * runUpgrades.radiusMultiplier(roll);
+        // get the amount of voxels destroyed
         int vDestroyed = ground.damage(die->getPos(), radius, damage);
+        // check for specific upgrade 
         if (roll == 1 && runUpgrades.has(SNAKE_EYES_UPGRADE)) {
           diceLeft++;
           refreshDiceLabel();
         }
+        // add voxels destroyed to stats
         stats.recordBlocks(vDestroyed);
+        // leftover voxels to carry over the coins earned
         leftoverVoxels += vDestroyed;
         int coinsEarned = leftoverVoxels / VOXELS_PER_COIN * playerStats.coinMultiplier();
         playerStats.coins += coinsEarned;
         leftoverVoxels %= VOXELS_PER_COIN;
+        // explode the die (we never did anything with the parameter, originally it was there)
         die->explode(EXPLOSION_SIZE);
+        // size is passed, but again not used
         expRenderer->create(EXPLOSION_SIZE, die->getPos());
         effects.explode(die->getPos(), radius, roll);
         // floating text for what the blast got you, coins go under the block count
@@ -567,6 +598,7 @@ void tick_dice() {
           effects.popup(coinsPos, "+" + std::to_string(coinsEarned) + " coins", GOLD);
         }
         die.reset();
+        // check to see if any chests got uncovered
         for (Chest &chest : chests) {
           if (chest.tryOpen(ground)) {
             pendingChests++;
@@ -685,6 +717,7 @@ void gotoShopMenu() {
 
 void offerUpgrade() {
   std::vector<UpgradeType> pool;
+  // if it is a valid upgrade to offer, add it to the pool
   for (int i = 0; i < UPGRADE_COUNT; i++) {
     UpgradeType type = static_cast<UpgradeType>(i);
     if (runUpgrades.canOffer(type)) {
@@ -695,6 +728,7 @@ void offerUpgrade() {
     bool available = !pool.empty();
     choiceButtons[i]->SetRendering(available);
     if (available) {
+      // pick 3 random upgrades out of the pool (remove it once its added to avoid duplicates)
       int pick = Random.RandInt() % pool.size();
       offered[i] = pool[pick];
       choiceButtons[i]->SetText(UPGRADE_INFO[offered[i]].label);
@@ -720,6 +754,7 @@ void chooseUpgrade(int slot) {
   resumeRun();
 }
 
+// if theres more pending chests display them otherwise continue the run
 void resumeRun() {
   if (pendingChests > 0) {
     pendingChests--;
@@ -732,6 +767,7 @@ void resumeRun() {
 }
 
 void pickFace(int face) {
+  // dont allow them to pick a face thats maxed (pip up) or min (pip down)
   bool changed = pickingPipDown ? runUpgrades.pipDown(face) : runUpgrades.pipUp(face);
   if (!changed) {
     return;

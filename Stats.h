@@ -7,10 +7,12 @@ struct StatCounts {
 };
 
 struct Stats {
+    // 2 different types of stats, lifetime and per run
     StatCounts lifetime;
     StatCounts run;
     int bestRun = 0; 
 
+    // creates new StatCounts on a new run
     void startRun() {
         run = StatCounts();
     }

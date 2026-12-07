@@ -3,7 +3,7 @@
 
 static const int MAX_UPGRADE_LEVEL = 30;
 
-
+// stores levels, these get saved to a file
 struct PermanentPlayerUpgrades {
     int damagePerPipsLevel;
     int explosionRadiusLevel;

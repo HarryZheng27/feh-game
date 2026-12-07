@@ -3,6 +3,7 @@
 static const int MIN_PIPS = 1;
 static const int MAX_PIPS = 9;
 
+// these are the upgrades you get in a run
 enum UpgradeType {
     EXTRA_DICE_UPGRADE, PIP_UP_UPGRADE, PIP_DOWN_UPGRADE, SNAKE_EYES_UPGRADE, 
     LUCKY_THREES_UPGRADE, ODD_TODD_UPGRADE, EVEN_STEVEN_UPGRADE, UPGRADE_COUNT
@@ -13,6 +14,7 @@ struct UpgradeInfo {
     const char *tag;
 };
 
+// holds pop up labels
 static const UpgradeInfo UPGRADE_INFO[UPGRADE_COUNT] {
     {"+3 Dice", ""}, {"Pip Up a face", ""}, {"Pip Down, +5 dice", ""},
     {"1: Refund the die", "SE"}, {"3: Triple damage", "L3"}, {"Odd: 1.5x radius", "OD"},
@@ -20,6 +22,7 @@ static const UpgradeInfo UPGRADE_INFO[UPGRADE_COUNT] {
 };
 
 struct PlayerUpgrades {
+    // these are the values of the faces of your die
     int faceValues[6] = {1, 2, 3, 4, 5, 6};
 
     bool owned[UPGRADE_COUNT] = {};
@@ -28,6 +31,7 @@ struct PlayerUpgrades {
         return owned[type];
     }
 
+    // returns true if there is some face between the high and low values
     bool anyFace(int low, int high) {
         for (int value : faceValues) {
             if (value >= low && value <= high) {
@@ -37,6 +41,7 @@ struct PlayerUpgrades {
         return false;
     }
 
+    // decides what can appear in a chest
     bool canOffer(UpgradeType type) {
         if (type == PIP_UP_UPGRADE) {
             return anyFace(MIN_PIPS, MAX_PIPS - 1);

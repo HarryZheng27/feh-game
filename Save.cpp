@@ -3,10 +3,11 @@
 
 static const char *SAVE_FILE = "savegame.txt";
 
+// writes to a file with upgrades and stats
 void saveGame(PermanentPlayerUpgrades &upgrades, Stats &stats) {
     FILE *fptr = fopen(SAVE_FILE, "w");
     if (fptr == nullptr) {
-        printf("Could not wirte to file.");
+        printf("Could not write to file.");
         return;
     }
     fprintf(fptr, "%d %d %d %d %d\n", upgrades.damagePerPipsLevel, upgrades.explosionRadiusLevel, upgrades.starterDicePerRunLevel, upgrades.coins, upgrades.coinMultiplierLevel);
@@ -14,6 +15,7 @@ void saveGame(PermanentPlayerUpgrades &upgrades, Stats &stats) {
     fclose(fptr);
 }
 
+// loads from that file in the same order written to, pass in upgrades and stats to write to
 void loadGame(PermanentPlayerUpgrades &upgrades, Stats &stats) {
     FILE *fptr = fopen(SAVE_FILE, "r");
     if (fptr == nullptr) {

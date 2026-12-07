@@ -100,7 +100,7 @@ void Dice::tick() {
     }
     renderer.tick();
     if (rolling) {
-        // magic number; i have no idea why 5.9 is the number that works it just is don't ask, fix when collision is fixed 
+        // magic number; i have no idea why 5.9 is the number that works it just is don't ask
         if (physics.getVelocity().getMagnitude() < GRAVITY_CONSTANT * 5.9) {
             restTicks++;
         } else {
