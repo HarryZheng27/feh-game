@@ -110,6 +110,7 @@ static void tick_UI();
 
 // background
 static FEHImage backgroundImage("assets/background_dark.png");
+static FEHImage creditsImage("assets/credits.png");
 static int backgroundSpriteSize = 32;
 
 // navigation
@@ -215,8 +216,8 @@ static void buildInstructionsMenu() {
   UIelement *titleInstructions = new UIelement(BLACK, WHITE, "How to Play", LCD_WIDTH / 2, LCD_HEIGHT * 2.5 / 12, 220, 30, nullptr);
   UIelement *Instructions = new UIelement(BLACK, WHITE, "Click top of screen", LCD_WIDTH / 2, LCD_HEIGHT / 12 * 5, LCD_WIDTH, 30, nullptr);
   UIelement *Instructions2 = new UIelement(BLACK, WHITE, "Drop exploding dice", LCD_WIDTH / 2, LCD_HEIGHT / 12 * 7, LCD_WIDTH, 30, nullptr);
-  UIelement *Instructions3 = new UIelement(BLACK, WHITE, "Get upgrades from Geodes", LCD_WIDTH / 2, LCD_HEIGHT / 12 * 9, LCD_WIDTH, 30, nullptr);
-  UIelement *Instructions4 = new UIelement(BLACK, WHITE, "Prestige for more upgrades", LCD_WIDTH / 2, LCD_HEIGHT / 12 * 11, LCD_WIDTH, 30, nullptr);
+  UIelement *Instructions3 = new UIelement(BLACK, WHITE, "Get upgrades from Chest", LCD_WIDTH / 2, LCD_HEIGHT / 12 * 9, LCD_WIDTH, 30, nullptr);
+  UIelement *Instructions4 = new UIelement(BLACK, WHITE, "Get Coins, spend in Shop", LCD_WIDTH / 2, LCD_HEIGHT / 12 * 11, LCD_WIDTH, 30, nullptr);
 
   howToPlayMenu.UIelements.push_back(titleInstructions);
   howToPlayMenu.UIelements.push_back(Instructions);
@@ -321,6 +322,7 @@ int main() {
   // main loop
   while (true) {
     LCD.Clear();
+
     tick_background();
     // freezes the game if in the chest or face menu
     bool frozen = (currentMenu == &chestMenu || currentMenu == &faceMenu);
@@ -375,11 +377,16 @@ int main() {
  * updates background sprites, this should be called before any other sprite updates so layers layer correctly
  */
 void tick_background() {
-  for (int row = 0; row < LCD_HEIGHT; row += backgroundSpriteSize) {
-    for (int col = 0; col < LCD_WIDTH; col+= backgroundSpriteSize) {
-      backgroundImage.Draw(col, row);
+  if (currentMenu == &creditsMenu && currentGameState == &menus) {
+
+  }else {
+    for (int row = 0; row < LCD_HEIGHT; row += backgroundSpriteSize) {
+      for (int col = 0; col < LCD_WIDTH; col+= backgroundSpriteSize) {
+        backgroundImage.Draw(col, row);
+      }
     }
   }
+
 }
 
 /**
