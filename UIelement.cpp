@@ -32,11 +32,7 @@ void UIelement::render() {
     const int top = y - height / 2;
     if (useSprite) {
         sprite.Draw(left, top);
-        if (pressed) {
-            // feedback when holding mouse click on button
-            LCD.SetFontColor(WHITE);
-            LCD.DrawRectangle(left, top, width, height);
-        }
+
     } else {
         // if button is pressed then invert colors to show feedback
         const unsigned int fill = pressed ? textColor : color;
