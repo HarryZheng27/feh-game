@@ -36,7 +36,8 @@ static const float DROP_MAX_X = 239;
 
 static const int VOXELS_PER_COIN = 10;
 static const int RUN_END_TICKS = 100;
-static const int CHEST_TOP = LCD_HEIGHT - CHEST_HEIGHT; // temporary until ground has collision
+static const int CHEST_SPACING = 70;
+static int scrolledSinceChest = 0;
 
 // chest/net popup and upgrades
 static const int EXTRA_DICE_AMOUNT = 3;
@@ -96,7 +97,7 @@ static void tick_dice();
 PermanentPlayerUpgrades playerStats = {0, 0, 0, 0};
 static PlayerUpgrades runUpgrades;
 
-static FEHImage chestImage;
+static FEHImage chestImages[CHEST_FRAMES];
 static FEHImage pipImages[MAX_PIPS];
 
 // methods
@@ -151,6 +152,8 @@ static void offerUpgrade();
 static void resumeRun();
 static void pickFace(int face);
 static void drawFacePips();
+static void addChest(int minTop, int maxTop);
+static bool chestBusy();
 
 // stats
 static Stats stats;
@@ -282,7 +285,10 @@ static void buildFacesMenu() {
 
 // helpers
 static void loadImages() {
-  chestImage.Open("assets/Chests_01.png");
+  for (int i = 0; i < CHEST_FRAMES; i++) {
+    std::string path = "assets/Chests_0" + std::to_string(i + 1) + ".png";
+    chestImages[i].Open(path.c_str());
+  }
   for (int i = 0; i < MAX_PIPS; i++) {
     std::string path = "DicePipsPNG/pip" + std::to_string(i + 1) + ".png";
     pipImages[i].Open(path.c_str());
@@ -341,12 +347,17 @@ int main() {
 
     if (currentGameState == &gameplay) {
       for (Chest &chest : chests) {
-        chest.draw(chestImage);
+        chest.draw(chestImages);
       }
       if (!hitStopping) {
         if (ground.update()) {
           for (Chest &c : chests) {
             c.moveUp(CELL_SIZE);
+          }
+          scrolledSinceChest += CELL_SIZE;
+          if (scrolledSinceChest >= CHEST_SPACING) {
+            addChest(LCD_HEIGHT - CHEST_HEIGHT - 10, LCD_HEIGHT - CHEST_HEIGHT);
+            scrolledSinceChest = 0;
           }
         }
       }
@@ -509,6 +520,18 @@ void resetProgress() {
 // run
 
 void tick_dice() {
+  bool chestOpening = false;
+  for (Chest &chest : chests) {
+    chest.tick();
+    if (chest.isOpening()) {
+        chestOpening = true;
+      }
+    }
+    if (!chestOpening && pendingChests >0) {
+       pendingChests--;
+       offerUpgrade();
+       return;
+     }
   if (die) {
     die->tick();
     if (die->getPos().y > LCD_HEIGHT + 50) {
@@ -532,7 +555,6 @@ void tick_dice() {
         int coinsEarned = leftoverVoxels / VOXELS_PER_COIN * playerStats.coinMultiplier();
         playerStats.coins += coinsEarned;
         leftoverVoxels %= VOXELS_PER_COIN;
-        std::cout << "Coins: " << playerStats.coins << std::endl;
         die->explode(EXPLOSION_SIZE);
         expRenderer->create(EXPLOSION_SIZE, die->getPos());
         effects.explode(die->getPos(), radius, roll);
@@ -551,19 +573,10 @@ void tick_dice() {
             stats.recordChest();
           }
         }
-        if (pendingChests > 0) {
-          pendingChests--;
-          offerUpgrade();
-        }
-
-
-
       }
-
-
     }
   }
-  if (!die && diceLeft == 0) {
+  if (!die && diceLeft == 0 && pendingChests == 0 && !chestOpening) {
     runEndTimer++;
     if (runEndTimer >= RUN_END_TICKS) {
       saveGame(playerStats, stats);
@@ -589,8 +602,20 @@ void startRun() {
   gotogameMenu();
 }
 
+bool chestBusy() {
+  if (pendingChests > 0) {
+    return true;
+  }
+  for (Chest &chest : chests) {
+    if (chest.isOpening()) {
+      return true;
+    }
+  }
+  return false;
+}
+
 void spawnDie(float x) {
-  if (die || diceLeft <= 0 || x < DROP_MIN_X - 15 || x > DROP_MAX_X + 15) {
+  if (die || diceLeft <= 0 || x < DROP_MIN_X - 15 || x > DROP_MAX_X + 15 || chestBusy()) {
     return;
   }
   x = std::max(DROP_MIN_X, std::min(x, DROP_MAX_X));
@@ -725,11 +750,16 @@ void drawFacePips() {
 
 void spawnChests() {
   chests.clear();
-  int half = GROUND_WIDTH / 2;
-  for (int i = 0; i < 2; i++) {
-    int left = GRID_LEFT + (i * half) + Random.RandInt() % (half - CHEST_WIDTH);
-    chests.push_back(Chest(left, CHEST_TOP));
-  }
+  scrolledSinceChest = 0;
+  int mid = GROUND_TOP + GROUND_HEIGHT / 2;
+  addChest(GROUND_TOP + 20, mid - CHEST_HEIGHT);
+  addChest(mid, LCD_HEIGHT - CHEST_HEIGHT);
+}
+
+void addChest(int minTop, int maxTop) {
+  int left = GRID_LEFT + Random.RandInt() % (GROUND_WIDTH - CHEST_WIDTH);
+  int top = minTop + Random.RandInt() % (maxTop - minTop + 1);
+  chests.push_back(Chest(left, top));
 }
 
 void refreshStats() {
