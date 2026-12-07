@@ -36,7 +36,8 @@ static const float DROP_MAX_X = 239;
 
 static const int VOXELS_PER_COIN = 10;
 static const int RUN_END_TICKS = 100;
-static const int CHEST_TOP = LCD_HEIGHT - CHEST_HEIGHT; // temporary until ground has collision
+static const int CHEST_SPACING = 70;
+static int scrolledSinceChest = 0;
 
 // chest/net popup and upgrades
 static const int EXTRA_DICE_AMOUNT = 3;
@@ -151,6 +152,7 @@ static void offerUpgrade();
 static void resumeRun();
 static void pickFace(int face);
 static void drawFacePips();
+static void addChest(int minTop, int maxTop);
 
 // stats
 static Stats stats;
@@ -346,6 +348,11 @@ int main() {
           for (Chest &c : chests) {
             c.moveUp(CELL_SIZE);
           }
+          scrolledSinceChest += CELL_SIZE;
+          if (scrolledSinceChest >= CHEST_SPACING) {
+            addChest(LCD_HEIGHT - CHEST_HEIGHT - 10, LCD_HEIGHT - CHEST_HEIGHT);
+            scrolledSinceChest = 0;
+          }
         }
       }
       ground.draw();
@@ -535,7 +542,6 @@ void tick_dice() {
         int coinsEarned = leftoverVoxels / VOXELS_PER_COIN * playerStats.coinMultiplier();
         playerStats.coins += coinsEarned;
         leftoverVoxels %= VOXELS_PER_COIN;
-        std::cout << "Coins: " << playerStats.coins << std::endl;
         die->explode(EXPLOSION_SIZE);
         expRenderer->create(EXPLOSION_SIZE, die->getPos());
         effects.explode(die->getPos(), radius, roll);
@@ -728,11 +734,16 @@ void drawFacePips() {
 
 void spawnChests() {
   chests.clear();
-  int half = GROUND_WIDTH / 2;
-  for (int i = 0; i < 2; i++) {
-    int left = GRID_LEFT + (i * half) + Random.RandInt() % (half - CHEST_WIDTH);
-    chests.push_back(Chest(left, CHEST_TOP));
-  }
+  scrolledSinceChest = 0;
+  int mid = GROUND_TOP + GROUND_HEIGHT / 2;
+  addChest(GROUND_TOP + 20, mid - CHEST_HEIGHT);
+  addChest(mid, LCD_HEIGHT - CHEST_HEIGHT);
+}
+
+void addChest(int minTop, int maxTop) {
+  int left = GRID_LEFT + Random.RandInt() % (GROUND_WIDTH - CHEST_WIDTH);
+  int top = minTop + Random.RandInt() % (maxTop - minTop + 1);
+  chests.push_back(Chest(left, top));
 }
 
 void refreshStats() {
