@@ -79,6 +79,7 @@ public:
     void reset();
 
     int damage(Vector2d center, float radius, int amount);
+    int damage(Vector2d center, float radiusX, float radiusY, int amount); // another method for eliptical explosions
 
     bool isSolid(int x, int y) const;
 

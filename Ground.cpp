@@ -247,7 +247,12 @@ void Ground::launchDebris(const Vector2d position, const Vector2d offset, const 
 }
 
 int Ground::damage(const Vector2d center, const float radius, const int amount) {
+    return (damage(center, radius, radius, amount));
+}
+
+int Ground::damage(const Vector2d center, const float radiusX, const float radiusY, const int amount) {
     int voxelsDestroyed = 0;
+    const float radius = std::max(radiusX, radiusY); // debris uses bigger radius
     // only visit cells inside the blast's bounding box
     const int firstCol = std::max(0, static_cast<int>(std::floor((center.x - radius - GRID_LEFT) / CELL_SIZE)));
     const int lastCol = std::min(COLS - 1, static_cast<int>(std::floor((center.x + radius - GRID_LEFT) / CELL_SIZE)));
@@ -262,12 +267,16 @@ int Ground::damage(const Vector2d center, const float radius, const int amount) 
             }
             const Vector2d position = cellCenter(col, row);
             const Vector2d offset = position.subtract(center);
-            const float distance = offset.getMagnitude();
-            if (distance >= radius) {
+            
+            const float scaledX = offset.x / radiusX;
+            const float scaledY = offset.y / radiusY;
+            const float distance = std::sqrt(scaledX * scaledX + scaledY * scaledY);
+            if (distance >= 1) {
                 continue;
             }
 
-            const float strength = 1 - distance / radius;
+            const float strength = 1 - distance;
+            
             cellHealth -= static_cast<int>(amount * strength);
             voxelsDestroyed++;
             dirty = true;

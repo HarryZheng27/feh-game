@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <cmath>
 
 #include "FEHRandom.h"
 #include "FEHLCD.h"
@@ -37,7 +38,12 @@ static const float DROP_MAX_X = 239;
 static const int VOXELS_PER_COIN = 10;
 static const int RUN_END_TICKS = 100;
 static const int CHEST_SPACING = 70;
+
+static const int PROSPECTOR_DICE = 2;
+static const int DEPTH_CHARGE_ROWS = 15;
+
 static int scrolledSinceChest = 0;
+static int rowsScrolled = 0;
 
 // chest/net popup and upgrades
 static const int EXTRA_DICE_AMOUNT = 3;
@@ -163,6 +169,8 @@ static void resetProgress();
 
 // hud
 static void drawHud();
+
+static int blastGround(Vector2d pos, int roll, int damage, float radius);
 
 // build menus
 static void buildMainMenu() {
@@ -360,6 +368,11 @@ int main() {
         if (ground.update()) {
           for (Chest &c : chests) {
             c.moveUp(CELL_SIZE);
+          }
+          rowsScrolled++;
+          if (runUpgrades.has(DEPTH_CHARGE_UPGRADE) && rowsScrolled % DEPTH_CHARGE_ROWS == 0) {
+            diceLeft++;
+            refreshDiceLabel();
           }
 
           // add chests as the ground scrolls up
@@ -567,11 +580,13 @@ void tick_dice() {
       if (die->fuseFinished()) {
         // gets the last roll (needs to persist between ticks of the loop)
         int roll = die->getLastRoll();
-        // calculate damage and radius from the roll and upgrades
-        int damage = roll * playerStats.damagePerPip() * runUpgrades.damageMultiplier(roll);
+        bool lastDie = diceLeft == 0; // last die check for last stand
+        int damage = roll * playerStats.damagePerPip() * runUpgrades.damageMultiplier(roll, lastDie);
         float radius = playerStats.blastRadius() * runUpgrades.radiusMultiplier(roll);
-        // get the amount of voxels destroyed
-        int vDestroyed = ground.damage(die->getPos(), radius, damage);
+
+        int vDestroyed = blastGround(die->getPos(), roll, damage, radius);
+        runUpgrades.finishRoll(roll); 
+
         // check for specific upgrade 
         if (roll == 1 && runUpgrades.has(SNAKE_EYES_UPGRADE)) {
           diceLeft++;
@@ -603,6 +618,10 @@ void tick_dice() {
           if (chest.tryOpen(ground)) {
             pendingChests++;
             stats.recordChest();
+            if (runUpgrades.has(PROSPECTOR_UPGRADE)) {
+              diceLeft += PROSPECTOR_DICE;
+              refreshDiceLabel();
+            }
           }
         }
       }
@@ -619,6 +638,23 @@ void tick_dice() {
   }
 }
 
+int blastGround(Vector2d pos, int roll, int damage, float radius) {
+  // blast for six pack
+  if (roll == 6 && runUpgrades.has(SIX_PACK_UPGRADE)) {
+    int destroyed = 0;
+    for (int i = 0; i < 6; i++) {
+      float angle = i * PI / 3;
+      Vector2d spot = pos.add(Vector2d(std::cos(angle) * radius * 0.6, std::sin(angle) * radius * 0.6));
+      destroyed += ground.damage(spot, radius * 0.6, damage);
+    }
+    return destroyed;
+  }
+  // blast for drill/quake
+  float width = radius * runUpgrades.widthMultiplier(roll);
+  float height = radius * runUpgrades.heightMultiplier(roll);
+  return ground.damage(pos, width, height, damage);
+}
+
 void startRun() {
   stats.startRun();
   die.reset();
@@ -628,6 +664,7 @@ void startRun() {
   leftoverVoxels = 0;
   runEndTimer = 0;
   runUpgrades = PlayerUpgrades();
+  rowsScrolled = 0;
   spawnChests();
   pendingChests = 0;
   refreshDiceLabel();
@@ -818,11 +855,16 @@ void drawHud() {
     LCD.DrawRectangle(x - 9, y - 9, 18, 18);
     pipImages[runUpgrades.faceValues[i] - 1].Draw(x - 7, y - 7);
   }
-  int tagY = 85;
+
+  int shown = 0;
   for (int i = SNAKE_EYES_UPGRADE; i < UPGRADE_COUNT; i++) {
     if (runUpgrades.owned[i]) {
-      LCD.WriteAt(UPGRADE_INFO[i].tag, 268, tagY);
-      tagY += 18;
+      std::string tag = UPGRADE_INFO[i].tag;
+      if (i == HIGH_FIVE_UPGRADE && runUpgrades.highFiveCharged) {
+        tag += "*";
+      }
+      LCD.WriteAt(tag.c_str(), 268 + (shown / 8) * 28, 85 + (shown % 8) * 18);
+      shown ++;
     }
   }
 }
