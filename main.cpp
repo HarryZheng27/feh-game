@@ -210,7 +210,9 @@ static void buildResetMenu() {
 static void buildCreditsMenu() {
   UIelement *titleCredits = new UIelement(BLACK, WHITE, "Credits", LCD_WIDTH / 2, LCD_HEIGHT * 2.5 / 12, 220, 30, nullptr);
   UIelement *backButton = new UIelement(BLACK, WHITE, "Back", 40 ,  15, 80, 30, backToMainMenu);
+  UIelement *credits = new UIelement(creditsImage, LCD_WIDTH/2 ,  150, 280, 160, nullptr);
   creditsMenu.UIelements.push_back(titleCredits);
+  creditsMenu.UIelements.push_back(credits);
   creditsMenu.UIelements.push_back(backButton);
 }
 
@@ -388,16 +390,11 @@ int main() {
  * updates background sprites, this should be called before any other sprite updates so layers layer correctly
  */
 void tick_background() {
-  if (currentMenu == &creditsMenu && currentGameState == &menus) {
-
-  }else {
-    for (int row = 0; row < LCD_HEIGHT; row += backgroundSpriteSize) {
-      for (int col = 0; col < LCD_WIDTH; col+= backgroundSpriteSize) {
-        backgroundImage.Draw(col, row);
-      }
+  for (int row = 0; row < LCD_HEIGHT; row += backgroundSpriteSize) {
+    for (int col = 0; col < LCD_WIDTH; col+= backgroundSpriteSize) {
+      backgroundImage.Draw(col, row);
     }
   }
-
 }
 
 /**
