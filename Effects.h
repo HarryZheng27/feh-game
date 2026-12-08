@@ -1,3 +1,6 @@
+/**
+ * @author Harry Zheng
+ */
 #pragma once
 #include <string>
 #include <vector>
