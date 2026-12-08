@@ -119,16 +119,11 @@ static void gotoStatsMenu();
 static void gotoInstructionsMenu();
 static void gotocreditsMenu();
 static void gotogameMenu();
-static void spawnBox();
 static bool paused = false;
 constexpr float wallHalf = 50;
 constexpr float wallVisible = 10;
 constexpr float halfW = LCD_WIDTH / 2.0f;
 constexpr float halfH = LCD_HEIGHT / 2.0f;
-static const int DAMAGE_PER_PIP = 15;
-static const int BLAST_RADIUS = 5; // per pip
-static constexpr int BASE_DAMAGE = 30;
-static constexpr int BASE_BLAST_RADIUS = 20;
 static void gotoShopMenu();
 static void gotoResetMenu();
 
@@ -484,11 +479,6 @@ void gotocreditsMenu() {
 void gotogameMenu() {
   currentMenu = &gameMenu;
   currentGameState = &gameplay;
-}
-
-void spawnBox() {
-  die = std::make_unique<Dice>(150, 50, runUpgrades);  // replaces any die already out
-  die->launch(Vector2d(-1, 0));
 }
 
 void gotoInstructionsMenu() {
