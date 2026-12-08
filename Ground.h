@@ -57,6 +57,9 @@ static constexpr unsigned int STONE_PALETTE[] = {0x34363C, 0x44474F, 0x555962, 0
 static constexpr int STONE_PALETTE_SIZE = sizeof(STONE_PALETTE) / sizeof(STONE_PALETTE[0]);
 static constexpr float DAMAGED_BRIGHTNESS = 0.45f; // how bright a nearly dead cell is, full health is 1
 
+/**
+ * @author Harry Zheng
+ */
 struct Debris {
     /**
      * spawns a debris with the following parameters
@@ -91,6 +94,9 @@ struct Debris {
 };
 
 
+/**
+ * @author Harry Zheng
+ */
 class Ground {
 public:
     /**
@@ -229,6 +235,9 @@ private:
 
     int textureRowsShifted = 0;
 
+        /**
+         * @author Harry Zheng
+         */
         struct CellRect {
             int col, row, width, height;
         };

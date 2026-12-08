@@ -3,9 +3,14 @@
  * @author Dylan Walerius and Harry Zheng
  */
 #pragma once
+#include <climits>
 #include <cmath>
 
 static const int MAX_UPGRADE_LEVEL = 30;
+
+static const int UPGRADE_BASE_COST = 15;
+static const int MULTIPLIER_BASE_COST = 300;
+static const double MULTIPLIER_COST_GROWTH = 2.0;
 
 /**
  * @brief the shop upgrade levels and the coins player has
@@ -61,7 +66,7 @@ struct PermanentPlayerUpgrades {
      * @author Dylan Walerius
      */
     static int upgradeCost(int level) {
-        return 100 * (level + 1);
+        return UPGRADE_BASE_COST * (level + 1) * (level + 1);
     }
 
     /**
@@ -71,7 +76,9 @@ struct PermanentPlayerUpgrades {
      * @author Harry Zheng
      */
     static int upgradeMultiplierCost(int level) {
-        return static_cast<int>(750*pow(1.75, level));
+
+        const double cost = MULTIPLIER_BASE_COST * pow(MULTIPLIER_COST_GROWTH, level);
+        return static_cast<int>(cost);
     }
 
     /**
@@ -82,8 +89,11 @@ struct PermanentPlayerUpgrades {
      * @author Dylan Walerius and Harry Zheng
      */
     bool buy(int &level, bool isMultiplier) {
+        if (level >= MAX_UPGRADE_LEVEL) {
+            return false;
+        }
         int cost = isMultiplier ? upgradeMultiplierCost(level) : upgradeCost(level);
-        if (level >= MAX_UPGRADE_LEVEL || coins < cost) {
+        if (coins < cost) {
             return false;
         }
         coins -= cost;

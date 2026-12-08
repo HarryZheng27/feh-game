@@ -14,6 +14,9 @@
 
 
 
+/**
+ * @author Harry Zheng
+ */
 struct GameState {
     std::string name;
     std::vector<std::unique_ptr<BoxRenderer>> renderers;

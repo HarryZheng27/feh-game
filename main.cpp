@@ -54,6 +54,9 @@ static int scrolledSinceChest = 0;
 static int rowsScrolled = 0;
 
 // ending, plays as text popups once the player digs to MAX_DEPTH, then the run ends
+/**
+ * @author Harry Zheng
+ */
 struct EndingLine {
   int tick;
   const char *text;
@@ -595,6 +598,10 @@ void tick_UI() {
  * @author Harry Zheng
  */
 void backToMainMenu() {
+  // leaving a run early, save the coins and stats earned so far
+  if (currentGameState == &gameplay) {
+    saveGame(playerStats, stats);
+  }
   currentMenu = &mainMenu;
   currentGameState = &menus;
 }
@@ -720,7 +727,7 @@ void tick_dice() {
         effects.explode(die->getPos(), radius, roll);
         // floating text for what the blast got you, coins go under the block count
         if (vDestroyed > 0) {
-          effects.popup(die->getPos(), "+" + std::to_string(vDestroyed + leftoverVoxels), WHITE);
+          effects.popup(die->getPos(), "+" + std::to_string(vDestroyed), WHITE);
         }
         if (coinsEarned > 0) {
           Vector2d coinsPos = die->getPos().add(Vector2d(0, POPUP_LINE_SPACING));

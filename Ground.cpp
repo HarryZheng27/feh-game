@@ -279,11 +279,13 @@ int Ground::damage(const Vector2d center, const float radiusX, const float radiu
             const int middleX = col * CELL_SIZE + CELL_SIZE / 2;
             const int middleY = row * CELL_SIZE + CELL_SIZE / 2;
 
-            if (cellHealth <= 0 && debris.size() < MAX_DEBRIS && randomBetween(0, 1) < DESTROYED_DEBRIS_CHANCE) {
-                // some fully destroyed cells get thrown, 0 health so that they disappear upon landing
-                launchDebris(position, offset, strength, radius, 0,
-                             pixelColor(middleX, middleY, healthAtDepth(rowDepth(row)) / 3));
+            if (cellHealth <= 0) {
                 voxelsDestroyed++;
+                if (debris.size() < MAX_DEBRIS && randomBetween(0, 1) < DESTROYED_DEBRIS_CHANCE) {
+                    // some fully destroyed cells get thrown, 0 health so that they disappear upon landing
+                    launchDebris(position, offset, strength, radius, 0,
+                                 pixelColor(middleX, middleY, healthAtDepth(rowDepth(row)) / 3));
+                }
             }
         }
     }

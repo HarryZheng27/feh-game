@@ -49,12 +49,18 @@ static constexpr float POPUP_RISE_SPEED = 0.5f; // pixels per tick
 static constexpr int POPUP_LIFE = 70;
 static constexpr int POPUP_LINE_SPACING = 18; // gap between popups that spawn at the same spot
 
+/**
+ * @author Harry Zheng
+ */
 struct Shockwave {
     Vector2d center;
     float radius; // the size it grows to
     int age;      // ticks since it was made
 };
 
+/**
+ * @author Harry Zheng
+ */
 struct Particle {
     Vector2d pos;
     Vector2d velocity;
@@ -63,6 +69,9 @@ struct Particle {
     bool smoke; // smoke if true, spark if false
 };
 
+/**
+ * @author Harry Zheng
+ */
 struct Popup {
     Vector2d pos;
     std::string text;
@@ -71,6 +80,9 @@ struct Popup {
     int life; // ticks it lives for
 };
 
+/**
+ * @author Harry Zheng
+ */
 class Effects {
 public:
     /**

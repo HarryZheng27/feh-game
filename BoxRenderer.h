@@ -32,6 +32,9 @@ struct RenderedFeature {
     Vector2d spriteSize;
 };
 
+/**
+ * @author Harry Zheng
+ */
 class BoxRenderer {
 public:
     /**
