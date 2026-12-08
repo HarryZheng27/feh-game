@@ -129,16 +129,11 @@ static void gotoStatsMenu();
 static void gotoInstructionsMenu();
 static void gotocreditsMenu();
 static void gotogameMenu();
-static void spawnBox();
 static bool paused = false;
 constexpr float wallHalf = 50;
 constexpr float wallVisible = 10;
 constexpr float halfW = LCD_WIDTH / 2.0f;
 constexpr float halfH = LCD_HEIGHT / 2.0f;
-static const int DAMAGE_PER_PIP = 15;
-static const int BLAST_RADIUS = 5; // per pip
-static constexpr int BASE_DAMAGE = 30;
-static constexpr int BASE_BLAST_RADIUS = 20;
 static void gotoShopMenu();
 static void gotoResetMenu();
 
@@ -608,15 +603,6 @@ void gotogameMenu() {
 }
 
 /**
- * @briefdrops a test die at a fixed spot
- * @author Harry Zheng
- */
-void spawnBox() {
-  die = std::make_unique<Dice>(150, 50, runUpgrades);  // replaces any die already out
-  die->launch(Vector2d(-1, 0));
-}
-
-/**
  * @brief switches to the instructions menu
  * @author Harry Zheng
  */
@@ -684,9 +670,9 @@ void tick_dice() {
         float radius = playerStats.blastRadius() * runUpgrades.radiusMultiplier(roll);
 
         int vDestroyed = blastGround(die->getPos(), roll, damage, radius);
-        runUpgrades.finishRoll(roll); 
+        runUpgrades.finishRoll(roll);
 
-        // check for specific upgrade 
+        // check for specific upgrade
         if (roll == 1 && runUpgrades.has(SNAKE_EYES_UPGRADE)) {
           diceLeft++;
           refreshDiceLabel();
