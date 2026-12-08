@@ -1,3 +1,8 @@
+/**
+ * @file Chest.cpp
+ * @brief Implementation of Chest.h, see Chest.h for documentation
+ */
+
 #include "Chest.h"
 #include "globals.h"
 
@@ -7,6 +12,7 @@ Chest::Chest(int iLeft, int iTop) {
     top = iTop;
 }
 
+// picks the frame from how long the chest has been opened, then draws it with the screen shake offset
 void Chest::draw(FEHImage *frames) {
     // dont draw once opened and no longer animating
     if (opened && !isOpening()) {
@@ -46,16 +52,19 @@ bool Chest::tryOpen(Ground &ground) {
     }
 }
 
+// adjusts the top private member of the chest based on the distance passed in
 void Chest::moveUp(int distance) {
     this->top -= distance;
 }
 
+// only counts up when chest is opening for animation
 void Chest::tick() {
     if (isOpening()) {
         openTicks++;
     }
 }
 
+// returns true if its open and in animation
 bool Chest::isOpening() {
     return opened && openTicks < CHEST_FRAMES * CHEST_TICKS_PER_FRAME;
 }

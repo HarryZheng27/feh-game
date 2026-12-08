@@ -1,3 +1,7 @@
+/**
+ * @brief Implementation of Dice.h, see Dice.h for documentation
+ */
+
 #include "Dice.h"
 #include <algorithm>
 #include "FEHRandom.h"
@@ -5,20 +9,22 @@
 #include "globals.h"
 #include <string>
 
-static const float HALF_SIZE = 10.0;
-static const float RESTITUTION = 0.4;
-static const float FRICTION = 0.4;
-static const unsigned int FACE_COLOR = WHITE;
+static const float HALF_SIZE = 10.0; // half size of the die
+static const float RESTITUTION = 0.4; // bounciness
+static const float FRICTION = 0.4; // coefficient of friction
+static const unsigned int FACE_COLOR = WHITE; // face color
 static const float DOT_SPACING = 5.0; //how far away dots are from center
 static const int TICKS_PER_FACE = 9; // how fast the faces flicker while the die is rolling
 
 // fuse blinking
-static const unsigned int FUSE_COLOR = 0xFF3030;
+static const unsigned int FUSE_COLOR = 0xFF3030; // face color when blinkinig
 static const int SLOWEST_BLINK_TICKS = 12; // ticks between blinks when the fuse is first lit
 static const int FASTEST_BLINK_TICKS = 2;  // ticks between blinks right before it explodes
 
 /**
- * the dot texture, loaded once and shared by every die
+ * @brief the dot texture, loaded once and shared by every die
+ * @return the die image
+ * @author Harry Zheng
  */
 static const FEHImage &dotSprite() {
     static const FEHImage dot("assets/dice_dot.png");
@@ -26,8 +32,10 @@ static const FEHImage &dotSprite() {
 }
 
 /**
- * lays out dots like a real die face, as features so they spin with the die
+ * @brief lays out dots like a real die face, as features so they spin with the die
  * @param count how many dots, 1-6 are standard faces
+ * @return the dots as renderer features
+ * @author Harry Zheng
  */
 static std::vector<RenderedFeature> dotsFor(const int count) {
     const float s = DOT_SPACING;
@@ -59,12 +67,21 @@ static std::vector<RenderedFeature> dotsFor(const int count) {
     return dots;
 }
 
+/**
+ * @brief creates a collider for a die and registers it
+ * @param x starting x position
+ * @param y starting y position
+ * @param physics the physics object
+ * @return pointer to the collider
+ * @author Dylan Walerius
+ */
 static RectangleCollider *addCollider(float x, float y, PhysicsObject *physics) {
     gameplay.colliders.push_back(std::make_unique<RectangleCollider>(
         Vector2d(HALF_SIZE, HALF_SIZE), Vector2d(x, y), physics, RESTITUTION, FRICTION, 0));
     return gameplay.colliders.back().get();
 }
 
+// implementation of constructor
 Dice::Dice(float x, float y, const PlayerUpgrades &upgrades) : physics(x, y, 1, true), collider(addCollider(x, y, &physics)), renderer(*collider, FACE_COLOR, {})
 {
     for (int i = 0; i < 6; i++) {
@@ -75,6 +92,7 @@ Dice::Dice(float x, float y, const PlayerUpgrades &upgrades) : physics(x, y, 1, 
     lastRoll = -1;
 }
 
+// implementation of remove dice
 Dice::~Dice() {
     for (int i = 0; i < gameplay.colliders.size(); i++) {
         if (gameplay.colliders[i].get() == collider) {
@@ -84,6 +102,7 @@ Dice::~Dice() {
     }
 }
 
+// implementation of tick
 void Dice::tick() {
     physics.tick();
     if (rolling && ++faceTicks >= TICKS_PER_FACE) {
@@ -100,7 +119,7 @@ void Dice::tick() {
     }
     renderer.tick();
     if (rolling) {
-        // magic number; i have no idea why 5.9 is the number that works it just is don't ask
+        // constant tuned by testing
         if (physics.getVelocity().getMagnitude() < GRAVITY_CONSTANT * 5.9) {
             restTicks++;
         } else {
@@ -109,6 +128,7 @@ void Dice::tick() {
     }
 }
 
+// implementation of launch
 void Dice::launch(Vector2d v) {
     physics.setVelocity(v);
     rolling = true;
@@ -116,6 +136,7 @@ void Dice::launch(Vector2d v) {
     fuseTicks = -1;
 }
 
+// implementation of roll
 int Dice::roll() {
     int rInt = Random.RandInt() % 6;
     showFace(rInt);
@@ -123,6 +144,7 @@ int Dice::roll() {
     return lastRoll;
 }
 
+// implementation of atRest
 bool Dice::atRest() {
     if (rolling && restTicks >= 30) {
         rolling = false;
@@ -131,18 +153,22 @@ bool Dice::atRest() {
     return false;
 }
 
+// implementation of getPos
 Vector2d Dice::getPos() {
     return collider->getPos();
 }
 
+// implementation of explode
 void Dice::explode(int size) {
     exploded = true;
 }
 
+// implementation of isExploded
 bool Dice::isExploded() {
     return exploded;
 }
 
+// implementation of lightFuse
 void Dice::lightFuse(int ticks) {
     fuseTicks = ticks;
     fuseLength = ticks;
@@ -150,6 +176,7 @@ void Dice::lightFuse(int ticks) {
     blinkOn = false;
 }
 
+// implementation of fuseFinished
 bool Dice::fuseFinished() {
     if (fuseTicks < 0) {
         return false;
@@ -162,10 +189,12 @@ bool Dice::fuseFinished() {
     return true;
 }
 
+// implementation of getLastRoll
 int Dice::getLastRoll() {
     return lastRoll;
 }
 
+// implementation of showFace
 void Dice::showFace(const int index) {
     shownFace = index;
     faceTicks = 0;

@@ -1,9 +1,13 @@
+/**
+ * @brief implementation of Save.h, see Save.h for documentation
+ * @author Dylan Walerius
+ */
 #include "Save.h"
 #include <fstream>
 
 static const char *SAVE_FILE = "savegame.txt";
 
-// writes to a file with upgrades and stats
+// implementation of saveGame
 void saveGame(PermanentPlayerUpgrades &upgrades, Stats &stats) {
     FILE *fptr = fopen(SAVE_FILE, "w");
     if (fptr == nullptr) {
@@ -15,7 +19,7 @@ void saveGame(PermanentPlayerUpgrades &upgrades, Stats &stats) {
     fclose(fptr);
 }
 
-// loads from that file in the same order written to, pass in upgrades and stats to write to
+// inmplementation of loadGame
 void loadGame(PermanentPlayerUpgrades &upgrades, Stats &stats) {
     FILE *fptr = fopen(SAVE_FILE, "r");
     if (fptr == nullptr) {
