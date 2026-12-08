@@ -1,12 +1,17 @@
+/**
+ * @brief implementation of Save.h, see Save.h for documentation
+ * @author Dylan Walerius
+ */
 #include "Save.h"
 #include <fstream>
 
 static const char *SAVE_FILE = "savegame.txt";
 
+// implementation of saveGame
 void saveGame(PermanentPlayerUpgrades &upgrades, Stats &stats) {
     FILE *fptr = fopen(SAVE_FILE, "w");
     if (fptr == nullptr) {
-        printf("Could not wirte to file.");
+        printf("Could not write to file.");
         return;
     }
     fprintf(fptr, "%d %d %d %d %d\n", upgrades.damagePerPipsLevel, upgrades.explosionRadiusLevel, upgrades.starterDicePerRunLevel, upgrades.coins, upgrades.coinMultiplierLevel);
@@ -14,6 +19,7 @@ void saveGame(PermanentPlayerUpgrades &upgrades, Stats &stats) {
     fclose(fptr);
 }
 
+// inmplementation of loadGame
 void loadGame(PermanentPlayerUpgrades &upgrades, Stats &stats) {
     FILE *fptr = fopen(SAVE_FILE, "r");
     if (fptr == nullptr) {
