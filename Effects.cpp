@@ -112,8 +112,8 @@ void Effects::explode(const Vector2d center, const float radius, const int power
     }
 }
 
-void Effects::popup(const Vector2d pos, const std::string &text, const unsigned int color) {
-    popups.push_back({pos, text, color, 0});
+void Effects::popup(const Vector2d pos, const std::string &text, const unsigned int color, const int life) {
+    popups.push_back({pos, text, color, 0, life});
 }
 
 bool Effects::hitStopping() const {
@@ -158,7 +158,7 @@ void Effects::tick() {
     for (auto popup = popups.begin(); popup != popups.end();) {
         popup->pos.y -= POPUP_RISE_SPEED;
         popup->age++;
-        popup = popup->age >= POPUP_LIFE ? popups.erase(popup) : popup + 1;
+        popup = popup->age >= popup->life ? popups.erase(popup) : popup + 1;
     }
 }
 
@@ -231,7 +231,7 @@ void Effects::drawSmoke(const Particle &smoke) const {
 
 void Effects::drawPopup(const Popup &popup) const {
     // full color for the first half, then fades out
-    const float progress = static_cast<float>(popup.age) / POPUP_LIFE;
+    const float progress = static_cast<float>(popup.age) / popup.life;
     const float brightness = progress < 0.5f ? 1.0f : (1 - progress) * 2;
     LCD.SetFontColor(darken(popup.color, brightness));
 

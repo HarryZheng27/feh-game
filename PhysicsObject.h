@@ -1,11 +1,19 @@
 #pragma once
 
 #define GRAVITY_CONSTANT 0.4 // pixels/frame^2, POSITIVE! (screen y grows downward)
-#include <vector>
 
 #include "Vector2d.h"
 constexpr double PI = 3.14159265358979323846;
 
+/**
+ * references:
+ * https://github.com/erincatto/box2d-lite
+ */
+
+/**
+ * represents an object with physics, has gravity and forces can be applied to it
+ * @author Harry Zheng
+ */
 class PhysicsObject {
 private:
   bool dynamic;
@@ -36,6 +44,11 @@ public:
    */
   void applyForceFromOther(float force, PhysicsObject other);
 
+  /**
+   * applies a force from a location, unused
+   * @param force force vector
+   * @param loc location vector
+   */
   void applyForceFromLocation(Vector2d force, Vector2d loc);
 
   /**
@@ -70,11 +83,36 @@ public:
    */
   bool isDynamic() const;
 
+  /**
+   * @return mass of this
+   */
   float getMass() const;
+  /**
+  * @return inertia of this
+  */
   float getInertia() const;
+
+  /**
+   * sets the inertia of this to the new inertia passed in
+   * @param newInertia new intertia
+   */
   void setInertia(float newInertia);
+
+  /**
+   * @return angular velocity of this
+   */
   float getAngularVelocity() const;
+
+  /**
+   * sets the angular velocity of this
+   * @param newAngularVelocity new angular velocity to set
+   */
   void setAngularVelocity(float newAngularVelocity);
+
+  /**
+   * sets the rotation of this to new rotation
+   * @param newRotation rotation in radians
+   */
   void setRotation(float newRotation);
 
   /**

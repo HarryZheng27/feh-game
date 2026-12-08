@@ -12,7 +12,7 @@
 #include "PhysicsObject.h"
 #include "RectangleCollider.h"
 
-class UIelement;
+
 
 struct GameState {
     std::string name;

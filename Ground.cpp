@@ -8,9 +8,6 @@
 #include "FEHRandom.h"
 #include "globals.h"
 
-
-
-
 /**
  * @param low low bound
  * @param high high bound
@@ -55,7 +52,7 @@ Debris::~Debris() {
 Ground::Ground() : health(COLS * ROWS, 0) {
     for (int row = GROUND_TOP / CELL_SIZE; row < ROWS; ++row) {
         for (int col = 0; col < COLS; ++col) {
-            cell(col, row) = START_HEALTH;
+            cell(col, row) = BASE_HEALTH;
         }
     }
 }
@@ -65,10 +62,11 @@ void Ground::reset() {
     colliders.clear();
     debris.clear();
 
+    depth = 0; // new run starts back at the surface
     std::fill(health.begin(), health.end(), 0);
     for (int row = GROUND_TOP / CELL_SIZE; row < ROWS; ++row) {
         for (int col = 0; col < COLS; ++col) {
-            cell(col, row) = START_HEALTH;
+            cell(col, row) = BASE_HEALTH;
         }
     }
     textureGenerated = false; // fresh texture next run
@@ -92,23 +90,19 @@ bool Ground::isSolid(const int x, const int y) const {
     return cell(col, row) > 0;
 }
 
-std::vector<Ground::CellRect> Ground::mergeCells(int (*keyOf)(int)) const {
+std::vector<Ground::CellRect> Ground::mergeCells() const {
     std::vector<CellRect> rects;
     std::vector<bool> used(health.size(), false);
-    auto canTake = [&](const int col, const int row, const int key) {
-        return !used[row * COLS + col] && keyOf(cell(col, row)) == key;
-    };
 
     for (int row = 0; row < ROWS; ++row) {
         for (int col = 0; col < COLS; ++col) {
-            const int key = keyOf(cell(col, row));
-            if (key == 0 || used[row * COLS + col]) {
+            if (!(!used[row * COLS + col] && cell(col, row) > 0)) {
                 continue;
             }
 
             // make box as wide as possible
             int width = 1;
-            while (col + width < COLS && canTake(col + width, row, key)) {
+            while (col + width < COLS && (!used[row * COLS + col+width] && cell(col+width, row) > 0)) {
                 ++width;
             }
             // then grow down while the whole row below matches
@@ -116,7 +110,7 @@ std::vector<Ground::CellRect> Ground::mergeCells(int (*keyOf)(int)) const {
             while (row + height < ROWS) {
                 bool fullRow = true;
                 for (int i = 0; i < width && fullRow; ++i) {
-                    fullRow = canTake(col + i, row + height, key);
+                    fullRow = (!used[(row+height) * COLS + col+i] && cell(col+i, row+height) > 0);
                 }
                 if (!fullRow) {
                     break;
@@ -129,7 +123,7 @@ std::vector<Ground::CellRect> Ground::mergeCells(int (*keyOf)(int)) const {
                     used[y * COLS + x] = true;
                 }
             }
-            rects.push_back({col, row, width, height, key});
+            rects.push_back({col, row, width, height});
         }
     }
     return rects;
@@ -139,7 +133,7 @@ void Ground::rebuild() {
     removeColliders(colliders);
     colliders.clear();
 
-    for (const CellRect &rect : mergeCells([](const int cellHealth) { return cellHealth > 0 ? 1 : 0; })) {
+    for (const CellRect &rect : mergeCells()) {
         const Vector2d halfSize(rect.width * CELL_SIZE / 2.0f, rect.height * CELL_SIZE / 2.0f);
         const Vector2d center(GRID_LEFT + rect.col * CELL_SIZE + halfSize.x, rect.row * CELL_SIZE + halfSize.y);
         gameplay.colliders.push_back(std::make_unique<RectangleCollider>(halfSize, center, nullptr, BOUNCINESS, FRICTION, 0));
@@ -278,7 +272,7 @@ int Ground::damage(const Vector2d center, const float radiusX, const float radiu
             const float strength = 1 - distance;
             
             cellHealth -= static_cast<int>(amount * strength);
-            voxelsDestroyed++;
+
             dirty = true;
 
             // debris is one solid color, so it takes the color from the middle of its cell
@@ -286,9 +280,10 @@ int Ground::damage(const Vector2d center, const float radiusX, const float radiu
             const int middleY = row * CELL_SIZE + CELL_SIZE / 2;
 
             if (cellHealth <= 0 && debris.size() < MAX_DEBRIS && randomBetween(0, 1) < DESTROYED_DEBRIS_CHANCE) {
-                // some fully destroyed cells get thrown too, so bigger blasts throw more rock instead of less,
-                // they have no health so they disappear when they land instead of settling back into the ground
-                launchDebris(position, offset, strength, radius, 0, pixelColor(middleX, middleY, 16));
+                // some fully destroyed cells get thrown, 0 health so that they disappear upon landing
+                launchDebris(position, offset, strength, radius, 0,
+                             pixelColor(middleX, middleY, healthAtDepth(rowDepth(row)) / 3));
+                voxelsDestroyed++;
             }
         }
     }
@@ -382,10 +377,25 @@ void Ground::updateRandom(int rows) {
     }
 }
 
+int Ground::healthAtDepth(const int rowDepth) {
+    return BASE_HEALTH + std::max(0, rowDepth) / ROWS_PER_HEALTH;
+}
+
+float Ground::brightnessAtDepth(const int rowDepth) {
+    return std::max(MIN_DEPTH_BRIGHTNESS, 1 / (1 + std::max(0, rowDepth) / ROWS_PER_DARKEN));
+}
+
+int Ground::rowDepth(const int row) const {
+    return depth - (ROWS - 1 - row);
+}
+
 unsigned int Ground::pixelColor(const int x, const int y, const int cellHealth) const {
     const unsigned int color = textureArray[y / TEXTURE_PIXEL_SIZE][x / TEXTURE_PIXEL_SIZE];
-    const float healthFraction = std::min(1.0f, static_cast<float>(cellHealth) / START_HEALTH);
-    const float brightness = DAMAGED_BRIGHTNESS + (1 - DAMAGED_BRIGHTNESS) * healthFraction;
+
+    const int spawnDepth = rowDepth(y / CELL_SIZE);
+    const float healthFraction = std::min(1.0f, static_cast<float>(cellHealth) / healthAtDepth(spawnDepth));
+    const float brightness = (DAMAGED_BRIGHTNESS + (1 - DAMAGED_BRIGHTNESS) * healthFraction) * brightnessAtDepth(spawnDepth);
+    // binary shift
     auto channel = [&](const int shift) {
         return static_cast<unsigned int>(((color >> shift) & 0xFF) * brightness) << shift;
     };
@@ -409,9 +419,11 @@ bool Ground::layerCleared() const {
 }
 
 void Ground::shiftUp() {
+    ++depth;
+
     // the top row falls off the top of the grid, a fresh full-health row comes in at the bottom
     std::move(health.begin() + COLS, health.end(), health.begin());
-    std::fill(health.end() - COLS, health.end(), START_HEALTH);
+    std::fill(health.end() - COLS, health.end(), healthAtDepth(depth));
     updateRandom(CELL_SIZE / TEXTURE_PIXEL_SIZE);
 
     // debris rides along so resting pieces stay on the ground

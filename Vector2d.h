@@ -1,6 +1,10 @@
 #pragma once
 #include <vector>
 
+/**
+ * Helper class that represents a Vector in 2-dimensional space
+ * @author Harry Zheng
+ */
 class Vector2d {
 public:
   /**
@@ -84,5 +88,10 @@ public:
    */
   Vector2d perpendicular() const;
 
+  /**
+   *
+   * @param points list of points expressed as vectors
+   * @return the average of the points passed in
+   */
   static Vector2d getAverage(const std::vector<Vector2d> &points);
 };

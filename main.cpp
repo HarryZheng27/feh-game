@@ -29,6 +29,9 @@
 #include "Save.h"
 #include "Effects.h"
 
+/**
+ * struct that stores UIelements for a specific menu
+ */
 struct Menu {
   std::vector<UIelement *> UIelements;
 };
@@ -49,6 +52,24 @@ static const int DEPTH_CHARGE_ROWS = 15;
 
 static int scrolledSinceChest = 0;
 static int rowsScrolled = 0;
+
+// ending, plays as text popups once the player digs to MAX_DEPTH, then the run ends
+struct EndingLine {
+  int tick;
+  const char *text;
+  int offsetY;
+};
+static const EndingLine ENDING_LINES[] = {
+  {0,   "You did it. Player.", 0},
+  {150, "You made it to the", 0},
+  {150, "bottom of the world.", POPUP_LINE_SPACING},
+  {360, "Tell me...", 0},
+  {510, "Was it worth it?", 0},
+};
+static const int ENDING_POPUP_LIFE = 240;
+static const int ENDING_POPUP_Y = 170;
+static const int ENDING_TICKS = 510 + ENDING_POPUP_LIFE + 50;
+static int endingTimer = -1;
 
 // chest/net popup and upgrades
 static const int EXTRA_DICE_AMOUNT = 3;
@@ -163,6 +184,8 @@ static bool chestBusy();
 static Stats stats;
 static void refreshStats();
 static void refreshRunOver();
+static void endRun();
+static void tickEnding();
 static void resetProgress();
 
 // hud
@@ -636,6 +659,12 @@ void resetProgress() {
  * @author Dylan Walerius and Harry Zheng
  */
 void tick_dice() {
+  // ending
+  if (rowsScrolled >= MAX_DEPTH) {
+    tickEnding();
+    return;
+  }
+
   // chest logic
   bool chestOpening = false;
   for (Chest &chest : chests) {
@@ -684,7 +713,7 @@ void tick_dice() {
         int coinsEarned = leftoverVoxels / VOXELS_PER_COIN * playerStats.coinMultiplier();
         playerStats.coins += coinsEarned;
         leftoverVoxels %= VOXELS_PER_COIN;
-        // explode the die (we never did anything with the parameter, originally it was there)
+        // explode the die
         die->explode(EXPLOSION_SIZE);
         // size is passed, but again not used
         expRenderer->create(EXPLOSION_SIZE, die->getPos());
@@ -715,12 +744,39 @@ void tick_dice() {
   if (!die && diceLeft == 0 && pendingChests == 0 && !chestOpening) {
     runEndTimer++;
     if (runEndTimer >= RUN_END_TICKS) {
-      saveGame(playerStats, stats);
-      refreshRunOver();
-      currentMenu = &runOverMenu;
-      currentGameState = &menus;
+      endRun();
     }
   }
+}
+
+/**
+ * @brief plays the reached-the-bottom ending one tick at a time, then ends the run
+ */
+void tickEnding() {
+  if (endingTimer < 0) {
+    endingTimer = 0;
+    die.reset(); // no more blasts during the ending
+  }
+  for (const EndingLine &line : ENDING_LINES) {
+    if (line.tick == endingTimer) {
+      Vector2d pos(LCD_WIDTH / 2.0f, ENDING_POPUP_Y + line.offsetY);
+      effects.popup(pos, line.text, WHITESMOKE, ENDING_POPUP_LIFE);
+    }
+  }
+  endingTimer++;
+  if (endingTimer >= ENDING_TICKS) {
+    endRun();
+  }
+}
+
+/**
+ * @brief saves and switches to the run over screen
+ */
+void endRun() {
+  saveGame(playerStats, stats);
+  refreshRunOver();
+  currentMenu = &runOverMenu;
+  currentGameState = &menus;
 }
 
 /**
@@ -763,6 +819,7 @@ void startRun() {
   diceLeft = playerStats.starterDicePerRun();
   leftoverVoxels = 0;
   runEndTimer = 0;
+  endingTimer = -1;
   runUpgrades = PlayerUpgrades();
   rowsScrolled = 0;
   spawnChests();
@@ -794,7 +851,7 @@ bool chestBusy() {
  * @author Dylan Walerius
  */
 void spawnDie(float x) {
-  if (die || diceLeft <= 0 || x < DROP_MIN_X - 15 || x > DROP_MAX_X + 15 || chestBusy()) {
+  if (die || diceLeft <= 0 || endingTimer >= 0 || x < DROP_MIN_X - 15 || x > DROP_MAX_X + 15 || chestBusy()) {
     return;
   }
   x = std::max(DROP_MIN_X, std::min(x, DROP_MAX_X));

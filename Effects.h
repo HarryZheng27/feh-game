@@ -7,6 +7,8 @@
 /**
  * when you see that random instagram reel about satisfying gameplay :p
  * partially translated from a previous project
+ *
+ * I would cite the reel I saw as reference but I can't find it anymore :<
 */
 
 // hit stop
@@ -65,7 +67,8 @@ struct Popup {
     Vector2d pos;
     std::string text;
     unsigned int color;
-    int age; // ticks since it was made
+    int age;  // ticks since it was made
+    int life; // ticks it lives for
 };
 
 class Effects {
@@ -83,8 +86,9 @@ public:
      * @param pos where the text is centered
      * @param text what it says
      * @param color text color
+     * @param life how many ticks it stays on screen
      */
-    void popup(Vector2d pos, const std::string &text, unsigned int color);
+    void popup(Vector2d pos, const std::string &text, unsigned int color, int life = POPUP_LIFE);
 
     /**
      * @return whether the game world should be paused for hit stop
@@ -107,8 +111,22 @@ public:
     void clear();
 
 private:
+    /**
+     * draws a spark, it goes white to yellow to orange to red as it ages
+     * @param spark the spark to draw
+     */
     void drawSpark(const Particle &spark) const;
+
+    /**
+     * draws a puff of smoke, it grows and fades as it ages
+     * @param smoke the smoke to draw
+     */
     void drawSmoke(const Particle &smoke) const;
+
+    /**
+     * draws popup text centered on its position and kept on screen, fades out over the second half of its life
+     * @param popup the popup to draw
+     */
     void drawPopup(const Popup &popup) const;
 
     int hitStopTicks = 0;

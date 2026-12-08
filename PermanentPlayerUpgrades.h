@@ -24,7 +24,7 @@ struct PermanentPlayerUpgrades {
      * @author Dylan Walerius
      */
     int damagePerPip() {
-        return 20 + 5 * damagePerPipsLevel;
+        return 20 + 4 * damagePerPipsLevel;
     }
 
     /**

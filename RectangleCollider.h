@@ -7,6 +7,11 @@
 #include "Vector2d.h"
 
 /**
+ * References:
+ * https://dyn4j.org/2010/01/sat/
+ */
+
+/**
  * result of a collision check between two colliders
  */
 struct CollisionResult {
@@ -31,6 +36,10 @@ struct CollisionResult {
   std::vector<Vector2d> contacts;
 };
 
+/**
+ * class that represents a rectangular object with collision
+ * @author Harry Zheng
+ */
 class RectangleCollider {
 private:
   Vector2d size;
@@ -66,6 +75,9 @@ private:
   std::array<Vector2d, 2> getEdgeFacing(Vector2d direction) const;
 
 public:
+  /**
+   * @return rotation of this, in radians, counterclockwise
+   */
   float getRotation() const;
 
   /**
@@ -84,6 +96,14 @@ public:
    */
   RectangleCollider(Vector2d size, Vector2d pos, PhysicsObject *physics_object, float bounciness, float friction, float rotation);
 
+  /**
+  * Constructor without physics, physicsobject is initialized to an static object with infinite mass
+  * @param size Vector2d containing the size of the rectangle, when added to the center gives the top right corner
+  * @param pos Vector2d containing the position of the center of the collider
+  * @param bounciness how much the object "bounces"
+  * @param friction inverse of how much the object slides
+  * @param rotation initial rotation in radians
+  */
   RectangleCollider(Vector2d size, Vector2d pos, float bounciness, float friction, float rotation);
 
 
@@ -92,9 +112,15 @@ public:
    */
   static void solveAllCollisions(const std::vector<std::unique_ptr<RectangleCollider>> &colliders);
 
-  void solveCollisionsBetweenThisAndColliders(const std::vector<std::unique_ptr<RectangleCollider>> &colliders);
-
+  /**
+   *
+   * @return the position of this, as a vector
+   */
   Vector2d getPos() const;
 
+  /**
+   *
+   * @return the half-size of this, as a vector
+   */
   Vector2d getSize() const;
 };
